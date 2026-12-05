@@ -96,3 +96,16 @@ test('reports an invalid host without advertising readiness', t => {
   assert.equal(builder.info().buildReady, false);
   assert.throws(() => builder.startBuild(), /DT_PUBLIC_HOST não está configurado/);
 });
+
+test('SDK 36 base requires explicit selection and does not displace stable bases', t => {
+  const { builder, base } = fixture(t);
+  const experiment = path.join(path.dirname(base), 'LumeX-VPN-5.0.7-SDK36-debug.apk');
+  fs.writeFileSync(experiment, 'SDK 36 fixture');
+  assert.equal(builder.info().requirements.baseApk, false);
+  fs.writeFileSync(base, 'stable fixture');
+  assert.equal(builder._baseApk(), base);
+  process.env.DT_APK_ORIG = experiment;
+  assert.equal(builder._baseApk(), experiment);
+  fs.writeFileSync(path.join(path.dirname(base), 'LumeX-VPN-5.0.8.apk'), 'future stable fixture');
+  assert.equal(builder._baseApk(), experiment);
+});

@@ -130,3 +130,25 @@ Em Conexões, selecione SSH BHTTP, SSH XHTTP ou um dos transportes DTPROTO (TCP,
 Em XHTTP, configure o Host HTTP que o servidor encaminha ao destino, o endereço e a porta do proxy e o SNI do certificado. O serviço precisa oferecer XHTTP sobre TLS com HTTP/2. SSH XHTTP encaminha ao SSH e DTPROTO XHTTP encaminha ao núcleo BTUN. O transporte XHTTP do Xray/VLESS tem configuração própria.
 
 Na configuração dedicada de exemplo do servidor BTUN 1.0.44, DTPROTO recebe TCP em 7300, BHTTP em 7080 e XHTTP em 7443. Use as portas reais da sua instalação. O protocolo BTUN envia a autenticação no fluxo de transporte. Para proteger as credenciais em redes públicas, use XHTTP com TLS ou TCP com um terminador TLS e SNI correspondente. A instalação do painel não instala nem modifica esses serviços.
+
+
+### Base experimental com SDK 36
+
+O compilador reconhece a base de teste `LumeX-VPN-5.0.7-SDK36-debug.apk` com SHA-256
+`177f656dacfba841cc50e6b4480c75f6ee3b115c26ca5a7fdd8204a3232ca925`.
+Isso não altera a seleção da base estável. A base foi compilada com `compileSdk 36`,
+mantendo `targetSdk 35` e `minSdk 29`; não substitua um APK em produção para testá-la.
+
+Em uma instalação de teste atualizada, copie a base para o diretório `apk/` do
+compilador sem renomeá-la sobre outro arquivo. No `/etc/lumex-apk-build.env`
+**da instalação de teste**, selecione a base pelo caminho absoluto em
+`DT_APK_ORIG` e mantenha a keystore e a senha da própria instalação. Exemplo para o caminho padrão:
+
+```ini
+DT_APK_ORIG=/var/lib/lumex/apk-build/lumex-apk-builder/apk/LumeX-VPN-5.0.7-SDK36-debug.apk
+```
+
+Reinicie o serviço de teste e use **Build APK → Gerar APK**. Instale o APK
+gerado pelo painel, não a base. Verifique se **Atualizar** traz um perfil de
+teste e se a VPN navega e reconecta. Um APK assinado por outra chave não
+atualiza uma instalação existente com o mesmo identificador.
