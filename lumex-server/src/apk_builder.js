@@ -4,13 +4,17 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 class ApkBuilder {
-  constructor({ certsDir, keysDir, publicHost, grpcPort, panelPort, tls }) {
+  constructor({
+    certsDir, keysDir, publicHost, grpcPort, panelPort, tls,
+    signingConfigFile = '/etc/lumex-apk-build.env',
+  }) {
     this.certsDir = certsDir;
     this.keysDir = keysDir;
     this.publicHost = publicHost;
     this.grpcPort = grpcPort;
     this.panelPort = panelPort;
     this.tls = tls;
+    this.signingConfigFile = signingConfigFile;
     this.jobs = new Map();
     this.currentJobId = null;
   }
@@ -34,17 +38,56 @@ class ApkBuilder {
     return path.join(this._builderDir(), 'build_apk.sh');
   }
 
+  _isReadableFile(file) {
+    try {
+      if (!fs.statSync(file).isFile()) return false;
+      fs.accessSync(file, fs.constants.R_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _signingPasswordConfigured() {
+    let configured = Boolean(process.env.DT_APK_SIGNING_KEY_PASS);
+    if (!this._isReadableFile(this.signingConfigFile)) return configured;
+
+    // build_apk.sh sources this file when readable, so its assignment wins
+    // over the service environment. Check literal assignments without
+    // executing the file or returning the value to the panel.
+    let contents;
+    try {
+      contents = fs.readFileSync(this.signingConfigFile, 'utf8');
+    } catch {
+      return configured;
+    }
+    for (const line of contents.split('\n')) {
+      const assignment = /^\s*(?:export[ \t]+)?DT_APK_SIGNING_KEY_PASS=(.*)$/.exec(line);
+      if (!assignment) continue;
+      const literal = /^(?:'([^']*)'|"((?:\\.|[^"\\$`])*)"|((?:\\.|[^\s\\'"$`;|&<>()])+))?(?:[ \t]+(?:#.*)?)?$/.exec(assignment[1]);
+      configured = Boolean(literal && (literal[1] || literal[2] || literal[3]));
+    }
+    return configured;
+  }
+
   _baseApk() {
     const dir = path.join(this._builderDir(), 'apk');
     const configured = process.env.DT_APK_ORIG || path.join(dir, 'LumeX-VPN-5.0.5.apk');
     const versionOf = name => /^LumeX-VPN[-_](\d+\.\d+\.\d+)(?:-[a-zA-Z0-9-]+)?\.apk$/.exec(name)?.[1];
     const floor = versionOf(path.basename(configured));
-    if (!floor || path.dirname(configured) !== dir || !fs.existsSync(dir)) return configured;
+    if (!floor || path.dirname(configured) !== dir) return configured;
 
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (err) {
+      if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(err.code)) return configured;
+      throw err;
+    }
     const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
     let selected = configured;
     let version = floor;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const candidate = versionOf(entry.name);
       if (entry.isFile() && candidate && compare(candidate, version) > 0) {
         version = candidate;
@@ -59,16 +102,24 @@ class ApkBuilder {
     const replyPub = fs.existsSync(path.join(this.certsDir, 'server_reply_key.json'));
     const serverPem = fs.existsSync(path.join(this.certsDir, 'server.pem'));
     const replyPriv = fs.existsSync(path.join(this.keysDir, 'server_reply_key.pem'));
-    const makeScript = this._makeScript();
-    const builderReady = fs.existsSync(makeScript) && fs.existsSync(origApk);
+    const compiler = this._isReadableFile(this._makeScript())
+      && this._isReadableFile(path.join(this._builderDir(), 'patch', 'patch_apk.py'));
+    const baseApk = this._isReadableFile(origApk);
+    const signing = this._signingPasswordConfigured();
+    const validHost = Boolean(this.publicHost && this.publicHost.trim())
+      && !/SEU_IP|DOMINIO|localhost|0\.0\.0\.0/i.test(this.publicHost);
+    const ready = caPem && replyPub;
+    const builderReady = compiler && baseApk;
 
     return {
       host: this.publicHost,
       grpcPort: this.grpcPort,
       panelPort: this.panelPort,
       tls: !!this.tls,
-      ready: caPem && replyPub,
+      ready,
       builderReady,
+      buildReady: ready && builderReady && signing && validHost,
+      requirements: { compiler, baseApk, signing, validHost },
       files: { caPem, replyPub, serverPem, replyPriv },
     };
   }
@@ -90,8 +141,10 @@ class ApkBuilder {
     const origApk = this._baseApk();
     const status = this.info(origApk);
     if (!status.ready) throw new Error('Chaves públicas do servidor (ca.pem / server_reply_key.json) ausentes.');
-    if (!status.builderReady) throw new Error('Compilador APK ou APK base não encontrado na VPS.');
-    if (!this.publicHost || /SEU_IP|DOMINIO|localhost|0\.0\.0\.0/i.test(this.publicHost)) {
+    if (!status.requirements.compiler) throw new Error('Compilador APK não instalado ou ilegível. Use Configurar Build APK no menu lumex.');
+    if (!status.requirements.baseApk) throw new Error('APK base não encontrado ou ilegível. Use Configurar Build APK no menu lumex.');
+    if (!status.requirements.signing) throw new Error('Senha de assinatura não configurada. Use Configurar Build APK no menu lumex.');
+    if (!status.requirements.validHost) {
       throw new Error('DT_PUBLIC_HOST não está configurado com um IP ou domínio válido.');
     }
 

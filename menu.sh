@@ -242,7 +242,11 @@ install_panel() {
   fi
   if [[ "${with_apk,,}" == "s" && -f "${repo_base}/install-all.sh" ]]; then
     chmod +x "${repo_base}/install-all.sh"
-    "${repo_base}/install-all.sh" "${host}" "${grpc_port}" "${panel_port}"
+    if ! "${repo_base}/install-all.sh" "${host}" "${grpc_port}" "${panel_port}"; then
+      echo -e "${R}INSTALAÇÃO INCOMPLETA. CONFIRA O ERRO ACIMA.${NC}"
+      pause
+      return
+    fi
   else
     chmod +x "${repo_base}/lumex-server/install.sh"
     "${repo_base}/lumex-server/install.sh" "${host}" "${grpc_port}" "${panel_port}"
@@ -863,6 +867,7 @@ while true; do
   box_opt "10" "DESINSTALAR PAINEL COMPLETAMENTE"
   box_opt "11" "REDEFINIR SENHA DO PAINEL"
   box_opt "13" "ATUALIZAR GERENCIADOR, PAINEL E COMPILADOR"
+  box_opt "14" "CONFIGURAR BUILD APK (SEM REINSTALAR PAINEL)"
   box_subsep
   box_opt "00" "SAIR DO GERENCIADOR"
   box_bottom
@@ -883,6 +888,11 @@ while true; do
     10)   uninstall_panel ;;
     11)   reset_panel_password ;;
     13)   if bash "$REPO_DIR/atualizar.sh"; then exec bash "$REPO_DIR/menu.sh"; fi
+          pause ;;
+    14)   clear
+          if ! bash "$REPO_DIR/configurar-build-apk.sh"; then
+            echo -e "${R}NÃO FOI POSSÍVEL CONCLUIR A CONFIGURAÇÃO DO BUILD APK.${NC}"
+          fi
           pause ;;
     0|00) clear; exit 0 ;;
     *)    echo -e "${R}OPÇÃO INVÁLIDA! TENTE NOVAMENTE.${NC}"; sleep 1 ;;
