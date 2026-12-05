@@ -73,7 +73,9 @@ class ApkBuilder {
   _baseApk() {
     const dir = path.join(this._builderDir(), 'apk');
     const configured = process.env.DT_APK_ORIG || path.join(dir, 'LumeX-VPN-5.0.5.apk');
-    const versionOf = name => /^LumeX-VPN[-_](\d+\.\d+\.\d+)(?:-[a-zA-Z0-9-]+)?\.apk$/.exec(name)?.[1];
+    // Builds experimentais com este sufixo só são usados via DT_APK_ORIG.
+    const versionOf = name => /-SDK36-debug\.apk$/i.test(name) ? null
+      : /^LumeX-VPN[-_](\d+\.\d+\.\d+)(?:-[a-zA-Z0-9-]+)?\.apk$/.exec(name)?.[1];
     const floor = versionOf(path.basename(configured));
     if (!floor || path.dirname(configured) !== dir) return configured;
 
