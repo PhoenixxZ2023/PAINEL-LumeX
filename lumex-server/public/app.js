@@ -359,7 +359,15 @@
       const ok = (v) => v
         ? '<span class="badge mode">OK</span>'
         : '<span class="badge inactive">ausente</span>';
-      const canBuild = !!(info.ready && info.builderReady && host && !/SEU_IP|DOMINIO|localhost|0\.0\.0\.0/i.test(host));
+      const requirements = info.requirements || {};
+      const canBuild = info.buildReady === true;
+      const buildHint = canBuild ? 'Pronto para iniciar.'
+        : !info.ready ? 'Confira as chaves públicas no status abaixo.'
+        : !requirements.validHost ? 'Configure o IP ou domínio do servidor no menu lumex.'
+        : 'Confira os itens pendentes abaixo e use Configurar Build APK no menu lumex.';
+      const requirementBadge = (ready, problem) => ready
+        ? '<span class="badge mode">OK</span>'
+        : `<span class="badge inactive">${esc(problem)}</span>`;
       $('#editor').innerHTML = `
         <div class="build-panel">
           <article class="card build-card">
@@ -372,7 +380,7 @@
               <button class="btn primary" id="generateApk" type="button" ${canBuild ? '' : 'disabled'}>Gerar APK agora</button>
               <a class="btn primary hidden" id="downloadBuildApk" href="#">Baixar APK gerado</a>
             </div>
-            <p class="build-hint" id="buildProgress">${canBuild ? 'Pronto para iniciar.' : 'Confira as chaves públicas e o compilador APK no status abaixo.'}</p>
+            <p class="build-hint" id="buildProgress">${esc(buildHint)}</p>
             <pre id="buildLog" style="white-space:pre-wrap;max-height:320px;overflow:auto;padding:12px;border-radius:8px;background:#0b1020;margin:12px 0 0;">Aguardando compilação.</pre>
           </article>
 
@@ -390,7 +398,9 @@
               <div class="build-stat"><span>server_reply_key.json</span>${ok(info.files && info.files.replyPub)}</div>
               <div class="build-stat"><span>server.pem</span>${ok(info.files && info.files.serverPem)}</div>
               <div class="build-stat"><span>chave privada reply</span>${ok(info.files && info.files.replyPriv)}</div>
-              <div class="build-stat"><span>Compilador na VPS</span>${ok(info.builderReady)}</div>
+              <div class="build-stat"><span>Compilador na VPS</span>${requirementBadge(requirements.compiler, 'Compilador não instalado ou inacessível')}</div>
+              <div class="build-stat"><span>APK base</span>${requirementBadge(requirements.baseApk, 'APK base não encontrado ou inacessível')}</div>
+              <div class="build-stat"><span>Senha de assinatura</span>${requirementBadge(requirements.signing, 'Senha de assinatura não configurada')}</div>
             </div>
           </article>
 

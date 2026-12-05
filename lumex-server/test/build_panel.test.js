@@ -1,0 +1,67 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+const panel = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+const start = panel.indexOf('  async function loadBuild() {');
+const end = panel.indexOf('  function emptyState(', start);
+
+async function renderBuild(info) {
+  assert.ok(start >= 0 && end > start);
+  let clickHandler;
+  const editor = {
+    classList: { remove() {} },
+    querySelectorAll() { return []; },
+  };
+  const button = {
+    addEventListener(event, handler) {
+      assert.equal(event, 'click');
+      clickHandler = handler;
+    },
+  };
+  const selectors = {
+    '#editor': editor,
+    '#logs': { parentElement: { classList: { add() {} } } },
+    '#count': {},
+    '#generateApk': button,
+  };
+  const hostSafe = value => String(value).replace(/[&<>"']/g, '_');
+  await vm.runInNewContext(panel.slice(start, end) + '\nloadBuild()', {
+    current: 'build',
+    buildWatchToken: 0,
+    dirty: false,
+    updateDirtyBar() {},
+    $: selector => selectors[selector],
+    esc: hostSafe,
+    async api(route) {
+      if (route === '/api/build-info') return info;
+      if (route === '/api/build/current') return { job: null };
+      throw new Error(route);
+    },
+  });
+  return { html: editor.innerHTML, clickHandler };
+}
+
+test('Build APK shows separate diagnostic labels and cannot submit while blocked', async () => {
+  const { html, clickHandler } = await renderBuild({
+    host: 'vpn.example.test', grpcPort: 8443, panelPort: 8080, ready: true, buildReady: false,
+    requirements: { compiler: false, baseApk: false, signing: false, validHost: true },
+  });
+  assert.match(html, /Compilador não instalado ou inacessível/);
+  assert.match(html, /APK base não encontrado ou inacessível/);
+  assert.match(html, /Senha de assinatura não configurada/);
+  assert.match(html, /id="generateApk" type="button" disabled/);
+  assert.equal(clickHandler, undefined);
+});
+
+test('Build APK uses server readiness and registers generation when ready', async () => {
+  const { html, clickHandler } = await renderBuild({
+    host: 'vpn.example.test', grpcPort: 8443, panelPort: 8080, ready: true, buildReady: true,
+    requirements: { compiler: true, baseApk: true, signing: true, validHost: true },
+  });
+  assert.match(html, /pronto para gerar/);
+  assert.doesNotMatch(html, /id="generateApk" type="button" disabled/);
+  assert.equal(typeof clickHandler, 'function');
+});

@@ -40,6 +40,7 @@ Painel LumeX/
 ├── install.sh                   # Instalador rápido do repositório e do comando global 'lumex'
 ├── menu.sh                      # Gerenciador interativo CLI (instalar, domínio Cloudflare, portas, status, logs)
 ├── install-all.sh               # Instalação completa (Servidor gRPC/Painel + ambiente de build Android APK)
+├── configurar-build-apk.sh       # Configura só o compilador e sua assinatura em um painel instalado
 ├── lumex-server/              # Servidor gRPC + Painel Administrativo Web (Node.js)
 │   ├── install.sh               # Instalador do serviço systemd (usuário `lumex`), TLS e chaves ECDSA
 │   ├── package.json
@@ -64,16 +65,19 @@ Painel LumeX/
 * **`[06]` / `[07]` Alterar Portas:** troca a porta padrão do Painel Web (`8080`) ou do servidor gRPC (`8443`), atualizando Nginx e UFW automaticamente.
 * **`[08]` / `[09]` / `[10]` Credenciais, Logs e Desinstalação:** exibe URL e usuário (a senha só aparece se ainda for a inicial), monitora `/var/log/lumex-server.log` em tempo real e permite desinstalação limpa.
 * **`[11]` Redefinir senha do painel:** gera uma nova senha aleatória e encerra todas as sessões (use se esqueceu a senha trocada no painel).
+* **`[14]` Configurar Build APK:** instala ou prepara apenas o compilador, sem reinstalar o painel.
 
 ---
 
 ## Compilação e Assinatura do APK (`lumex-apk-builder`)
 
 ### Opção 1: Direto pelo Painel Web (na própria VPS)
-1. Na instalação pelo menu (`lumex` → opção `01`), responda **`S`** para instalar o ambiente de Build APK.
-2. Envie o APK original para `/var/lib/lumex/apk-build/lumex-apk-builder/apk/LumeX-VPN-5.0.7.apk` (`chown lumex:lumex` no arquivo).
-3. Preencha keystore (`.jks`), alias e **senha obrigatória** (`DT_APK_SIGNING_KEY_PASS`, sem valor padrão) em `/etc/lumex-apk-build.env` e reinicie o serviço.
-4. No painel web, acesse **Build APK** e clique em **Gerar APK agora**.
+1. Em uma instalação nova, escolha **S** quando a opção **01** oferecer o ambiente de Build APK. Se o LumeX já estiver instalado, use **`lumex` → 14 — Configurar Build APK**. Não reinstale o painel só para adicionar o compilador.
+2. Informe o caminho do APK base se ele já estiver na VPS (por exemplo, se você o enviou a uma pasta do DTunnel antigo), ou envie a base para a pasta `apk/` indicada pelo configurador. O diretório padrão é `/var/lib/lumex/apk-build/lumex-apk-builder/apk/`. O configurador não sobrescreve uma base existente.
+3. Se ainda não houver senha de assinatura, configure-a no terminal; a entrada fica oculta. Se a keystore já existir, use a senha original. Guarde a senha e faça backup privado da keystore para assinar atualizações futuras.
+4. No painel web, abra **Build APK → Atualizar**. A tela indica separadamente se falta o compilador, a base ou a configuração da assinatura. Clique em **Gerar APK agora** quando todos os requisitos estiverem prontos.
+
+O setup do build não importa automaticamente arquivos do DTunnel antigo, nem edita perfis, temas ou certificados do servidor.
 
 ### Opção 2: Manualmente em um PC Linux / WSL
 ```bash
@@ -104,15 +108,17 @@ O painel usa sua própria conta de serviço, diretórios, credenciais e certific
 ### Atualizar uma VPS já instalada
 
 No gerenciador, use **13 — Atualizar gerenciador, painel e compilador**.
-A atualização usa a branch `main`. O comando abaixo oferece o mesmo fluxo
-quando o menu instalado é anterior à opção 13. Execute como root.
+A atualização usa a branch `main`. Se o atualizador antigo recusar a atualização
+por não encontrar o compilador, ou se o menu instalado não tiver a opção 13,
+baixe a versão atual do atualizador com o comando abaixo. Execute como root.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/PhoenixxZ2023/PAINEL-LumeX/main/atualizar.sh -o /tmp/lumex-atualizar.sh && bash /tmp/lumex-atualizar.sh
 ```
 
 O serviço ativo faz uma breve pausa durante a troca. A atualização preserva
-dados, certificados, configurações da VPS e bases APK. Ao concluir, informa o
+dados, certificados, configurações da VPS e bases APK. Se o compilador ainda não
+tiver sido instalado, use a opção 14 para prepará-lo depois. Ao concluir, informa o
 commit e o diretório do backup. Em caso de falha na troca ou na inicialização,
 tenta restaurar a versão anterior. Para testar uma branch, defina
 `LUMEX_REF` ao executar o atualizador.

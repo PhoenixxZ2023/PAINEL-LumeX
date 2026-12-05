@@ -7,7 +7,7 @@ unit=lumex-server
 url=https://github.com/PhoenixxZ2023/PAINEL-LumeX.git
 ref=${LUMEX_REF:-main}
 [[ -f "$app/src/server.js" ]] || { echo "Instale o painel pela opção 01 antes de atualizar."; exit 1; }
-exec 9>/run/lock/lumex-update.lock
+exec 9>/run/lumex-update.lock
 flock -n 9 || { echo "Já existe uma atualização em andamento."; exit 1; }
 builder=/var/lib/lumex/apk-build/lumex-apk-builder
 if [[ -r /etc/lumex-apk-build.env ]]; then
@@ -16,7 +16,6 @@ if [[ -r /etc/lumex-apk-build.env ]]; then
   configured=${configured%\'}; configured=${configured#\'}
   builder=${configured:-$builder}
 fi
-[[ -f "$builder/build_apk.sh" ]] || { echo "Compilador instalado não encontrado em $builder."; exit 1; }
 
 stage=$(mktemp -d /opt/.lumex-update.XXXXXXXX)
 saved=()
@@ -83,6 +82,7 @@ if [[ -f "$stage/app/package-lock.json" ]]; then parts+=(package-lock.json); fi
 node --check "$stage/app/src/server.js"
 bash -n "$new/menu.sh"
 bash -n "$new/lumex-apk-builder/build_apk.sh"
+if [[ -f "$new/configurar-build-apk.sh" ]]; then bash -n "$new/configurar-build-apk.sh"; fi
 chmod +x "$new/menu.sh" "$new/lumex-apk-builder/build_apk.sh"
 echo "$commit" > "$new/.lumex-installed"
 mkdir "$stage/old"
@@ -107,11 +107,15 @@ systemctl stop "$unit"
 stopped=1
 for part in "${parts[@]}"; do replace "$stage/app/$part" "$app/$part"; done
 # Só o código do compilador é promovido. Bases, certs, dist e work ficam na VPS.
-for part in "$new"/lumex-apk-builder/*.sh "$new"/lumex-apk-builder/patch; do
-  name=${part##*/}
-  cp -a "$part" "$stage/$name"
-  replace "$stage/$name" "$builder/$name"
-done
+if [[ -f "$builder/build_apk.sh" ]]; then
+  for part in "$new"/lumex-apk-builder/*.sh "$new"/lumex-apk-builder/patch; do
+    name=${part##*/}
+    cp -a "$part" "$stage/$name"
+    replace "$stage/$name" "$builder/$name"
+  done
+else
+  echo "Compilador não instalado; o painel e o gerenciador serão atualizados sem ele."
+fi
 replace "$new" "$repo"
 if (( was_active )); then
   systemctl start "$unit"
@@ -120,4 +124,8 @@ if (( was_active )); then
   systemctl is-active --quiet "$unit"
   [[ "$pid" != 0 && "$pid" == "$(systemctl show -p MainPID --value "$unit")" ]]
 fi
-echo "Gerenciador, painel e compilador atualizados para $commit."
+if [[ -f "$builder/build_apk.sh" ]]; then
+  echo "Gerenciador, painel e compilador atualizados para $commit."
+else
+  echo "Gerenciador e painel atualizados para $commit."
+fi
