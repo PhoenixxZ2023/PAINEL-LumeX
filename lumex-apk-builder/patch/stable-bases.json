@@ -1,4 +1,9 @@
 {
+  "5.0.10": {
+    "sha256": "34ebe144fb0330c7336e28e0c3e51583baca99567f4c008b93487182203df252",
+    "label": "VPN 5.0.10 (temas recolh\u00edveis)",
+    "bytes": 81053677
+  },
   "5.0.9": {
     "sha256": "4c5e793f8c0292aaf84aecff20a4990dcad38f4e03586ed8cd3654ee3f60eff9",
     "label": "VPN 5.0.9 (LX VPN)",
