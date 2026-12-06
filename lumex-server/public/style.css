@@ -135,6 +135,14 @@ a { color: inherit; }
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .tab.active svg { opacity: 1; }
+.tab.tab-build {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tab.tab-build:hover, .tab.tab-build:focus-visible {
+  color: #ffe2ad;
+}
+.tab.tab-build svg { opacity: 1; }
 
 .side-foot {
   margin-top: auto;
