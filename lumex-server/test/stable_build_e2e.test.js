@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.11 com Registros temáticos', env: 'LUMEX_TEST_APK_511', name: 'LumeX-VPN-5.0.11.apk',
+    build: /Preparando LumeX VPN 5\.0\.11/, version: '5.0.11', launcher: 'ic_launcher_lx.xml',
+  },
+  {
     title: 'base estável 5.0.10 com seletor recolhível', env: 'LUMEX_TEST_APK_510', name: 'LumeX-VPN-5.0.10.apk',
     build: /Preparando LumeX VPN 5\.0\.10/, version: '5.0.10', launcher: 'ic_launcher_lx.xml',
   },
@@ -108,9 +112,9 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['5.0.11'] = { ...catalog['5.0.8'], label: 'fixture 5.0.11' };
+    catalog['5.0.12'] = { ...catalog['5.0.8'], label: 'fixture 5.0.12' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.11.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.12.apk'), 'upload incompleto');
   }
   const grpcPort = await freePort();
   let panelPort = await freePort();
@@ -164,7 +168,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.11\.apk/);
+  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.12\.apk/);
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
