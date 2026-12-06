@@ -49,7 +49,7 @@ Painel LumeX/
 │   ├── src/                     # Backend gRPC/HTTP, autenticação, criptografia e builder
 │   └── templates/               # Modelos de ambiente (.env) e dados iniciais (JSON)
 └── lumex-apk-builder/                 # Ferramentas de patch e assinatura do APK Android
-    ├── apk/                     # Coloque aqui o APK base (LumeX-VPN-5.0.7.apk)
+    ├── apk/                     # Coloque aqui o APK base (LumeX-VPN-5.0.8.apk)
     ├── patch/patch_apk.py       # Patch de endpoint, Network Security Config, CA e chave pública ECDSA
     ├── sync_keys.sh             # Sincronização das chaves públicas da VPS via SCP
     └── build_apk.sh              # Descompilação, patch, zipalign e assinatura com apksigner
@@ -84,7 +84,7 @@ O setup do build não importa automaticamente arquivos do DTunnel antigo, nem ed
 cd lumex-painel/lumex-apk-builder
 chmod +x sync_keys.sh build_apk.sh
 ./sync_keys.sh SEU_IP_OU_DOMINIO root
-./build_apk.sh SEU_IP_OU_DOMINIO 8443
+./build_apk.sh SEU_IP_OU_DOMINIO 8443 "$PWD/apk/LumeX-VPN-5.0.8.apk"
 ```
 O APK final assinado será gerado em `lumex-apk-builder/dist/LumeX-VPN.apk`.
 
@@ -132,6 +132,31 @@ Em XHTTP, configure o Host HTTP que o servidor encaminha ao destino, o endereço
 Na configuração dedicada de exemplo do servidor BTUN 1.0.44, DTPROTO recebe TCP em 7300, BHTTP em 7080 e XHTTP em 7443. Use as portas reais da sua instalação. O protocolo BTUN envia a autenticação no fluxo de transporte. Para proteger as credenciais em redes públicas, use XHTTP com TLS ou TCP com um terminador TLS e SNI correspondente. A instalação do painel não instala nem modifica esses serviços.
 
 
+### Base estável LumeX VPN 5.0.8
+
+Atualize o painel e o compilador pela opção **13** antes de usar
+`LumeX-VPN-5.0.8.apk`. Coloque o arquivo na pasta `apk/` do compilador;
+o painel seleciona a base estável mais recente com o nome padrão e o
+compilador reconhece a 5.0.8 pelo SHA-256 exato:
+`0a8a9b5c3d7d869e7bb997fb6ef986dc8e23b0feffbc5a1ab0b9ed01050db8b4`.
+
+A base usa compileSdk 36, targetSdk 35 e minSdk 29.
+
+Se você apontou `DT_APK_ORIG` explicitamente para o APK experimental
+`LumeX-VPN-5.0.7-SDK36-debug.apk`, ele continua selecionado mesmo com a
+5.0.8 na mesma pasta. Troque uma vez a configuração
+`DT_APK_ORIG` em `/etc/lumex-apk-build.env` para o caminho absoluto da base
+nova (exemplo para a instalação padrão):
+
+```ini
+DT_APK_ORIG=/var/lib/lumex/apk-build/lumex-apk-builder/apk/LumeX-VPN-5.0.8.apk
+```
+
+Se editou o arquivo, reinicie o serviço LumeX. Use **Build APK → Atualizar →
+Gerar APK** e instale o arquivo assinado pelo seu painel, não a base.
+Para atualizar uma instalação anterior com o mesmo identificador, preserve
+a keystore e a senha que assinaram o APK anterior.
+
 ### Base experimental com SDK 36
 
 O compilador reconhece a base de teste `LumeX-VPN-5.0.7-SDK36-debug.apk` com SHA-256
@@ -152,3 +177,19 @@ Reinicie o serviço de teste e use **Build APK → Gerar APK**. Instale o APK
 gerado pelo painel, não a base. Verifique se **Atualizar** traz um perfil de
 teste e se a VPN navega e reconecta. Um APK assinado por outra chave não
 atualiza uma instalação existente com o mesmo identificador.
+
+### Teste integrado do gerador
+
+Em um ambiente de desenvolvimento isolado, sem `/etc/lumex-apk-build.env`,
+instale as dependências Node.js em `lumex-server` e coloque `aapt`,
+`apksigner`, `zipalign`, `keytool`, `openssl` e `python3` no `PATH`. A partir da raiz:
+
+```bash
+LUMEX_TEST_APK_508=/caminho/LumeX-VPN-5.0.8.apk node --test lumex-server/test/*.test.js
+```
+
+O teste gera chaves temporárias, baixa o APK pelo painel autenticado e
+verifica assinatura, identificação do pacote, arquivos embutidos e
+resposta gRPC assinada sobre TLS. Para exercitar a base experimental,
+informe também `LUMEX_TEST_APK_507_SDK36` com o caminho correspondente.
+Se o diretório temporário padrão estiver cheio, use `TMPDIR` com espaço livre.
