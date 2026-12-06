@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.9 com ícone LX VPN', env: 'LUMEX_TEST_APK_509', name: 'LumeX-VPN-5.0.9.apk',
+    build: /Preparando LumeX VPN 5\.0\.9/, version: '5.0.9', launcher: 'ic_launcher_lx.xml',
+  },
+  {
     title: 'base estável 5.0.8', env: 'LUMEX_TEST_APK_508', name: 'LumeX-VPN-5.0.8.apk',
     build: /Preparando LumeX VPN 5\.0\.8/, version: '5.0.8',
   },
@@ -100,9 +104,9 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['5.0.9'] = { ...catalog['5.0.8'], label: 'fixture 5.0.9' };
+    catalog['5.0.10'] = { ...catalog['5.0.8'], label: 'fixture 5.0.10' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.9.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.10.apk'), 'upload incompleto');
   }
   const grpcPort = await freePort();
   let panelPort = await freePort();
@@ -156,7 +160,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.9\.apk/);
+  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.10\.apk/);
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
@@ -168,6 +172,10 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.match(badging, /^package: name='com\.phoenixxz2023\.lumex\.vpn'/m);
   assert.ok(badging.split('\n')[0].includes("versionName='" + variant.version + "'"));
   assert.match(badging, /^package: .*compileSdkVersion='36'/m);
+  if (variant.launcher) {
+    const app = badging.split('\n').find(line => line.startsWith('application: '));
+    assert.ok(app && app.includes(variant.launcher), badging);
+  }
   const extracted = JSON.parse(run('python3', '-c', `
 import json, sys
 from zipfile import ZipFile
