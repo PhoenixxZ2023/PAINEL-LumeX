@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
-  <link rel="stylesheet" href="/style.css?v=sidebar-build">
-  <link rel="stylesheet" href="/theme.css">
+  <script src="/appearance.js?v=1"></script>
+  <link rel="stylesheet" href="/style.css?v=panel-appearance">
+  <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
   <div class="app">
@@ -60,7 +61,15 @@
         </button>
 <button class="side-action" type="button" id="logout">Sair do painel</button>
 </details>
-</nav>
+        <label class="panel-appearance" for="panelAppearance">
+          <span>Tema do painel</span>
+          <select id="panelAppearance">
+            <option value="system">Sistema</option>
+            <option value="light">Claro</option>
+            <option value="dark">Escuro</option>
+          </select>
+        </label>
+      </nav>
 
       <div class="side-foot">
         
@@ -158,7 +167,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="/app.js?v=connection-editor"></script>
+  <script src="/app.js?v=panel-appearance"></script>
 </body>
 </html>
 

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Acesso ao Painel</title>
-  <link rel="stylesheet" href="/style.css">
+  <script src="/appearance.js?v=1"></script>
+  <link rel="stylesheet" href="/style.css?v=panel-appearance">
   <style>
     .login-wrap {
       min-height: 100vh;
@@ -28,8 +29,8 @@
       display: grid;
       gap: 14px;
     }
-    .login-wrap { background: radial-gradient(ellipse at 50% 22%, #23395c, #0b1120 62%); }
-    .login-wrap .login-card { border-top: 3px solid #ffad36; }
+    .login-wrap { background: radial-gradient(ellipse at 50% 22%, var(--login-glow), var(--login-bg) 62%); }
+    .login-wrap .login-card { border-top: 3px solid var(--accent-2); }
     .login-head { flex-direction: column; text-align: center; margin-bottom: 26px; }
     .login-head h1 { margin: 0 0 4px; font-size: 1.65rem; }
     .login-rocket { font-size: 2.8rem; }

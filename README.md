@@ -57,6 +57,12 @@ Painel LumeX/
 
 ---
 
+## Aparência do Painel Web
+
+No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e **Escuro**. No modo Sistema, o painel acompanha as mudanças de aparência do dispositivo sem recarregar. A preferência fica no navegador e não altera os temas do APK.
+
+---
+
 ## Recursos do Gerenciador (`menu.sh` / `lumex`)
 
 * **`[01]` Instalar / Reinstalar Painel e Servidor:** instala o servidor gRPC + painel web e, opcionalmente, todo o ambiente Android (`openjdk`, `apktool`, `apksigner`, `zipalign`).
