@@ -1,4 +1,9 @@
 {
+  "5.0.12": {
+    "sha256": "6b4ad97dbfae81d09c3eb949e0ef49947c12a3024cd311c3c3321798d2ec0f45",
+    "label": "VPN 5.0.12 (foco nos campos)",
+    "bytes": 81053677
+  },
   "5.0.11": {
     "sha256": "177c6d8d10e866e7f34135cace226685566abd2c9c97321b6436cf146980ae67",
     "label": "VPN 5.0.11 (Registros tem\u00e1ticos)",
