@@ -132,6 +132,16 @@ Em XHTTP, configure o Host HTTP que o servidor encaminha ao destino, o endereço
 Na configuração dedicada de exemplo do servidor BTUN 1.0.44, DTPROTO recebe TCP em 7300, BHTTP em 7080 e XHTTP em 7443. Use as portas reais da sua instalação. O protocolo BTUN envia a autenticação no fluxo de transporte. Para proteger as credenciais em redes públicas, use XHTTP com TLS ou TCP com um terminador TLS e SNI correspondente. A instalação do painel não instala nem modifica esses serviços.
 
 
+### Base estável LumeX VPN 5.0.10
+
+A versão 5.0.10 traz a tela inicial com o seletor **Escolha um visual**
+recolhido por padrão, a marca LumeX VPN maior no rodapé e o ícone LX VPN
+da versão anterior. Os modos de conexão e a sincronização não mudaram.
+
+Atualize pela opção **13**, coloque `LumeX-VPN-5.0.10.apk` em `apk/` e
+gere o APK pelo painel. Para instalar sobre a versão anterior, use o
+APK gerado com a mesma chave da VPS.
+
 ### Base estável LumeX VPN 5.0.9
 
 A versão 5.0.9 traz o ícone **LX VPN** para a tela inicial do Android, sem
