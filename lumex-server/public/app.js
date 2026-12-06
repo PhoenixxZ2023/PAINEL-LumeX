@@ -68,6 +68,7 @@
   let cdns = [];
   const SCHEMA_FIELDS = new Map();
   let editIdx = null;
+  let editorOpener = null;
   let editorDraft = null;
   let editorIsNew = false;
   let buildWatchToken = 0;
@@ -1199,6 +1200,7 @@
   }
 
   function openEditor(idx) {
+    editorOpener = document.activeElement;
     editIdx = idx;
     editorIsNew = idx < 0;
     if (idx < 0) {
@@ -1239,39 +1241,46 @@
 
     const modeEntries = Object.entries((schema && schema.modes) || {});
     if (!modeEntries.some(([k]) => k === mode)) modeEntries.unshift([mode, { label: mode }]);
-    const modes = modeEntries
-      .map(([k, m]) => `<option value="${esc(k)}" ${k === mode ? 'selected' : ''}>${esc(m.label || k)}</option>`)
-      .join('');
+    const modeLabel = (def && def.label) || mode;
+    const modes = modeEntries.map(([k, m]) => `<button type="button" class="mode-option"
+      role="option" aria-selected="${k === mode}" tabindex="-1" data-mode="${esc(k)}">
+      <span class="mode-check" aria-hidden="true">✓</span><span>${esc(m.label || k)}</span>
+    </button>`).join('');
 
     $('#modal').innerHTML = `
-    <div class="modal-box">
+    <section class="modal-box connection-dialog" role="dialog" aria-modal="true" aria-labelledby="connectionTitle">
       <div class="modal-head">
         <div class="modal-title">
-          <h2>Configuração</h2>
-          <small>${esc(def ? def.hint : 'modo de conexão')}</small>
+          <h2 id="connectionTitle">Configuração</h2>
+          <small>${editorIsNew ? 'Cadastre uma nova conexão.' : 'Edite os dados desta conexão.'}</small>
         </div>
-        <select id="fMode" aria-label="Modo de conexão">${modes}</select>
         <button class="icon-btn" id="mClose" type="button" aria-label="Fechar">✕</button>
       </div>
-      ${def ? `<div class="modal-hint">${esc(def.hint)}</div>` : ''}
-      <div class="modal-body">${body || '<p class="muted">Nenhum campo disponível para este modo.</p>'}</div>
+      <div class="modal-body">
+        <div class="mode-picker">
+          <span class="mode-label" id="modeLabel">Modo de conexão</span>
+          <button class="mode-trigger" id="fMode" type="button" aria-haspopup="listbox"
+            aria-expanded="false" aria-controls="modeOptions" aria-labelledby="modeLabel modeCurrent">
+            <span id="modeCurrent">${esc(modeLabel)}</span><span class="mode-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="mode-options hidden" id="modeOptions" role="listbox" aria-labelledby="modeLabel">${modes}</div>
+          ${def && def.hint ? `<p class="mode-hint">${esc(def.hint)}</p>` : ''}
+        </div>
+        ${body || '<p class="muted">Nenhum campo disponível para este modo.</p>'}
+      </div>
       <div class="modal-foot">
         <button class="btn ghost" id="mCancel" type="button">Fechar</button>
         <button class="btn primary" id="mSave" type="button">Salvar</button>
       </div>
-    </div>`;
+    </section>`;
     $('#modal').classList.remove('hidden');
+    document.body.classList.add('connection-editor-open');
 
     $('#mClose').addEventListener('click', closeEditor);
     $('#mCancel').addEventListener('click', closeEditor);
     $('#mSave').addEventListener('click', saveEditor);
-    $('#fMode').addEventListener('change', (ev) => {
-      const next = ev.target.value;
-      collectForm(editorDraft, true);
-      editorDraft.mode = next;
-      editorDraft.type = next;
-      renderEditor();
-    });
+    bindModePicker(mode);
+    $('#fMode').focus({ preventScroll: true });
 
     $$('#modal select[data-cat]').forEach((sel) => {
       const input = sel.parentElement.querySelector('input[type=text]');
@@ -1304,9 +1313,94 @@
     });
   }
 
+  function bindModePicker(mode) {
+    const dialog = $('.connection-dialog');
+    const picker = $('.mode-picker', dialog);
+    const trigger = $('#fMode', picker);
+    const list = $('#modeOptions', picker);
+    const options = $$('.mode-option', list);
+    const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+    const closeList = (restoreFocus = false) => {
+      trigger.setAttribute('aria-expanded', 'false');
+      list.classList.add('hidden');
+      if (restoreFocus) trigger.focus({ preventScroll: true });
+    };
+    const focusOption = (idx) => {
+      if (!options.length) return;
+      const option = options[Math.max(0, Math.min(idx, options.length - 1))];
+      option.focus({ preventScroll: true });
+      if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+      else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) {
+        list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
+      }
+    };
+    const openList = () => {
+      list.classList.remove('hidden');
+      trigger.setAttribute('aria-expanded', 'true');
+      focusOption(options.findIndex((option) => option.dataset.mode === mode));
+    };
+    trigger.addEventListener('click', () => {
+      if (isOpen()) closeList(true);
+      else openList();
+    });
+    trigger.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+      ev.preventDefault();
+      openList();
+    });
+    list.addEventListener('keydown', (ev) => {
+      const pos = options.indexOf(document.activeElement);
+      const next = { ArrowDown: pos + 1, ArrowUp: pos - 1, Home: 0, End: options.length - 1 };
+      if (Object.hasOwn(next, ev.key)) {
+        ev.preventDefault();
+        focusOption(next[ev.key]);
+      }
+    });
+    list.addEventListener('click', (ev) => {
+      const option = ev.target.closest('.mode-option');
+      if (!option) return;
+      const next = option.dataset.mode;
+      if (next === mode) { closeList(true); return; }
+      collectForm(editorDraft, true);
+      editorDraft.mode = next;
+      editorDraft.type = next;
+      renderEditor();
+    });
+    picker.addEventListener('focusout', (ev) => {
+      if (!picker.contains(ev.relatedTarget)) closeList();
+    });
+    dialog.addEventListener('click', (ev) => {
+      if (isOpen() && !picker.contains(ev.target)) closeList();
+    });
+    dialog.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && isOpen()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeList(true);
+      }
+      if (ev.key !== 'Tab') return;
+      if (isOpen() && list.contains(document.activeElement)) {
+        closeList(true);
+      }
+      const controls = $$('button, input, select, textarea', dialog)
+        .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault(); last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault(); first.focus();
+      }
+    });
+  }
+
   function closeEditor() {
     $('#modal').classList.add('hidden');
     $('#modal').innerHTML = '';
+    document.body.classList.remove('connection-editor-open');
+    if (editorOpener && editorOpener.isConnected) editorOpener.focus({ preventScroll: true });
+    else $('#add')?.focus({ preventScroll: true });
+    editorOpener = null;
     editIdx = null;
     editorDraft = null;
     editorIsNew = false;
@@ -1777,7 +1871,7 @@
         else if (!$('#modal').classList.contains('hidden')) closeEditor();
         else closeSidebar();
       }
-      if (e.key === '/' && !typing && current !== 'logs' && current !== 'build') {
+      if (e.key === '/' && !typing && $('#modal').classList.contains('hidden') && current !== 'logs' && current !== 'build') {
         e.preventDefault();
         $('#search').focus();
       }
