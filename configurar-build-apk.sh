@@ -43,7 +43,7 @@ config=$(read_config) || fail "o usuário lumex não conseguiu ler $build_env."
 mapfile -t values <<< "$config"
 [[ ${#values[@]} == 4 ]] || fail "a configuração de build contém um caminho inválido."
 build_dir=${values[0]}
-configured_apk=${values[1]:-$build_dir/apk/LumeX-VPN-5.0.5.apk}
+configured_apk=${values[1]:-auto}
 keystore=${values[2]}
 was_set=${values[3]}
 
@@ -56,6 +56,18 @@ resolved_dir=$(realpath -m -- "$build_dir")
 build_dir=$resolved_dir
 as_lumex() { runuser -u lumex -- "$@"; }
 
+auto_mode=0
+enable_auto=0
+if [[ $configured_apk == auto ]] || {
+  [[ ${configured_apk%/*} == "$build_dir/apk" &&
+     ${configured_apk##*/} =~ ^LumeX-VPN-[0-9]+\.[0-9]+\.[0-9]+\.apk$ ]]
+}; then
+  auto_mode=1
+elif [[ -t 0 ]]; then
+  printf 'Base fixada: %s\n' "$configured_apk"
+  IFS= read -rp 'Usar sempre a base oficial mais recente? [s/N]: ' answer || answer=
+  if [[ ${answer,,} == s ]]; then auto_mode=1; enable_auto=1; fi
+fi
 if [[ -z $apk_source && -t 0 ]]; then
   printf 'Pasta de APKs: %s/apk\n' "$build_dir"
   IFS= read -rp 'Caminho de um APK base já na VPS (Enter para pular): ' apk_source || apk_source=
@@ -66,9 +78,8 @@ if [[ -n $apk_source ]]; then
   [[ $apk_name =~ ^LumeX-VPN[-_][0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9-]+)?\.apk$ ]] ||
     fail "use o nome da base do LumeX, por exemplo LumeX-VPN-5.0.7.apk."
   if [[ $configured_apk != "$build_dir/apk/$apk_name" ]] &&
-     [[ ${configured_apk%/*} != "$build_dir/apk" ||
-        ! ${configured_apk##*/} =~ ^LumeX-VPN[-_][0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9-]+)?\.apk$ ]]; then
-    fail "DT_APK_ORIG está fixado em $configured_apk. Revise esse caminho antes de copiar a base."
+     (( ! auto_mode )); then
+    fail "DT_APK_ORIG está fixado em $configured_apk. Habilite a seleção automática pela opção 14 antes de copiar outra base."
   fi
 fi
 
@@ -100,6 +111,9 @@ install_missing() {
 install_missing "$repo_dir/lumex-apk-builder/build_apk.sh" "$build_dir/build_apk.sh" 755
 install_missing "$repo_dir/lumex-apk-builder/sync_keys.sh" "$build_dir/sync_keys.sh" 755
 install_missing "$repo_dir/lumex-apk-builder/patch/patch_apk.py" "$build_dir/patch/patch_apk.py" 755
+for part in select_base.py stable-bases.json; do
+  install_missing "$repo_dir/lumex-apk-builder/patch/$part" "$build_dir/patch/$part" 644
+done
 as_lumex test -r "$build_dir/build_apk.sh" || fail "lumex não consegue ler o compilador em $build_dir."
 if [[ -n $apk_source ]]; then
   target="$build_dir/apk/$apk_name"
@@ -114,6 +128,18 @@ else
 fi
 
 changed=0
+if (( enable_auto )); then
+  temp_env=$(mktemp -- "${build_env%/*}/.lumex-apk-build.XXXXXXXX")
+  trap 'rm -f -- "$temp_env"' EXIT
+  awk '!/^[[:space:]]*(export[[:space:]]+)?DT_APK_ORIG[[:space:]]*=/' "$build_env" > "$temp_env"
+  printf 'DT_APK_ORIG=auto\n' >> "$temp_env"
+  bash -n "$temp_env"
+  chown root:lumex "$temp_env"
+  chmod 640 "$temp_env"
+  mv -T -- "$temp_env" "$build_env"
+  trap - EXIT
+  changed=1
+fi
 if [[ $was_set != set && -t 0 ]]; then
   prompt='Nova senha de assinatura (Enter para configurar depois): '
   if [[ -e $keystore || -L $keystore ]]; then
@@ -161,7 +187,8 @@ fi
 
 if [[ $was_set != set ]]; then
   echo 'Senha de assinatura pendente. Rode a opção 14 para configurá-la em um terminal.'
-elif [[ $changed == 1 || $old_mode != lumex:640 ]] && systemctl is-active --quiet "$service"; then
+fi
+if [[ $changed == 1 || ( $was_set == set && $old_mode != lumex:640 ) ]] && systemctl is-active --quiet "$service"; then
   # Atualiza o ambiente do processo somente se a configuração precisou mudar.
   systemctl restart "$service"
   systemctl is-active --quiet "$service" || fail "o serviço não voltou a ficar ativo."

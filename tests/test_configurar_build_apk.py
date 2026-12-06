@@ -136,6 +136,9 @@ class BuildSetupTest(unittest.TestCase):
         self.assertIn(f"DT_APK_SIGNING_KEY_PASS='{password}'", self.env_file.read_text())
         self.assertEqual(self.env_file.stat().st_mode & 0o777, 0o640)
         self.assertTrue((self.build / "build_apk.sh").is_file())
+        self.assertTrue((self.build / "patch/stable-bases.json").is_file())
+        self.assertTrue((self.build / "patch/select_base.py").is_file())
+        self.assertIn("DT_APK_ORIG=auto", self.env_file.read_text())
         installed = self.build / "apk" / self.source.name
         self.assertEqual(installed.read_bytes(), self.source.read_bytes())
         self.assertIn("restart lumex-server", self.calls.read_text())
@@ -150,6 +153,20 @@ class BuildSetupTest(unittest.TestCase):
         self.assertEqual(self.key.read_bytes(), b"chave existente")
         self.assertEqual(self.env_file.read_bytes(), previous_env)
         self.assertNotIn("restart", self.calls.read_text())
+
+    def test_existing_experimental_pin_can_switch_to_auto_without_touching_key(self):
+        self.run_plain()
+        self.key.parent.mkdir(parents=True)
+        self.key.write_bytes(b"chave existente")
+        with self.env_file.open("a") as env:
+            env.write("DT_APK_SIGNING_KEY_PASS='previous-secret'\n")
+            env.write(f"DT_APK_ORIG={self.build}/apk/LumeX-VPN-5.0.7-SDK36-debug.apk\n")
+        self.run_hidden([(b"Usar sempre", "s")], "--apk", self.source)
+        self.assertEqual(self.key.read_bytes(), b"chave existente")
+        self.assertEqual(self.env_file.read_text().count("DT_APK_ORIG="), 1)
+        self.assertIn("DT_APK_ORIG=auto", self.env_file.read_text())
+        self.assertIn("DT_APK_SIGNING_KEY_PASS='previous-secret'", self.env_file.read_text())
+        self.assertIn("restart lumex-server", self.calls.read_text())
 
     def test_unattended_setup_leaves_signing_pending(self):
         output = self.run_plain()

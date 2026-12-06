@@ -13,7 +13,7 @@ fi
 
 HOST="${1:-${DT_PUBLIC_HOST:-}}"
 PORT="${2:-${DT_GRPC_PORT:-8443}}"
-ORIG_APK="${3:-${DT_APK_ORIG:-${SCRIPT_DIR}/apk/LumeX-VPN-5.0.5.apk}}"
+ORIG_APK="${3:-${DT_APK_ORIG:-auto}}"
 CERTS_DIR="${SCRIPT_DIR}/certs"
 WORK_DIR="${SCRIPT_DIR}/work"
 DIST_DIR="${SCRIPT_DIR}/dist"
@@ -32,39 +32,38 @@ if [[ -z "${HOST}" ]]; then
   exit 1
 fi
 
-if [[ ! -f "${ORIG_APK}" ]]; then
-  echo "Erro: APK original não encontrado em ${ORIG_APK}" >&2
-  exit 1
-fi
-
 if [[ ! -f "${CERTS_DIR}/ca.pem" || ! -f "${CERTS_DIR}/server_reply_key.json" ]]; then
   echo "Erro: ca.pem ou server_reply_key.json ausente em ${CERTS_DIR}" >&2
   exit 1
 fi
 
-# O nome da base pode ser personalizado por DT_APK_ORIG.
-base_sha=$(sha256sum -- "${ORIG_APK}")
-base_sha=${base_sha%% *}
-centralizado_sha=c1316d5125ad6edec821d3434504eb1555d04dddb50a031fa8da264f7ef8ee72
-version_label=""
-case "$base_sha" in
-  0a8a9b5c3d7d869e7bb997fb6ef986dc8e23b0feffbc5a1ab0b9ed01050db8b4) version_label="VPN 5.0.8 (SDK 36)" ;;
-  d88e19bef5cb0589af72263464b0e27b55efa585063400f112be0bc8505017ec) version_label="VPN 5.0.7 BTUN" ;;
-  177f656dacfba841cc50e6b4480c75f6ee3b115c26ca5a7fdd8204a3232ca925)
-    if [[ "${DT_APK_ORIG:-}" != "$ORIG_APK" ]]; then
-      echo "A base SDK 36 de teste requer seleção explícita em DT_APK_ORIG." >&2
-      exit 1
-    fi
-    version_label="VPN 5.0.7 BTUN (SDK 36, teste)" ;;
-  af7159de57ff47af7670769caba570a6585ebbadd8ce78ffa4bb5f76efdd8e84) version_label="VPN 5.0.6" ;;
-  00207eb0ec16e1b280b48e496ad9ca3b9c2c3e42153d482f18b9cd074ec60dea) version_label="VPN 5.0.5" ;;
-  "$centralizado_sha") version_label="5.0.2 centralizado" ;;
-  8587cbd80fdbdd4cdb13c23bf2e652abb78746943fa11086cd16f96957181303) version_label="5.0.3 temas" ;;
-  e7e34062a33e318a69886b0ce26f8ed114e72aad62f65f6dd3926f4284bca8e2) version_label="5.0.4 tema padrão" ;;
-  83031a6650ca53fc197e5a73a6dd1c07b1d6783b395f95e4acef71ef835feba3) version_label="5.0.5 tema padrão" ;;
-esac
-if [[ -n "${3:-}" && "$ORIG_APK" != "${DT_APK_ORIG:-${SCRIPT_DIR}/apk/LumeX-VPN-5.0.5.apk}" && -z "$version_label" ]]; then
-  echo "Base automática sem SHA-256 reconhecido. Confira se o upload terminou e atualize o compilador para esta versão." >&2
+# Sem argumento, o painel e o terminal usam o mesmo catálogo.
+# Um caminho fora do padrão, inclusive experimental, continua sendo um pin.
+selection=$(python3 "${SCRIPT_DIR}/patch/select_base.py" "${SCRIPT_DIR}/apk" "$ORIG_APK" "${3:-}")
+mapfile -t selected <<< "$selection"
+ORIG_APK=${selected[0]}
+base_sha=${selected[1]}
+version_label=${selected[2]:-}
+echo "Base selecionada: ${ORIG_APK##*/}"
+
+if [[ -z "$version_label" ]]; then
+  centralizado_sha=c1316d5125ad6edec821d3434504eb1555d04dddb50a031fa8da264f7ef8ee72
+  version_label=""
+  case "$base_sha" in
+    177f656dacfba841cc50e6b4480c75f6ee3b115c26ca5a7fdd8204a3232ca925)
+      if [[ "${DT_APK_ORIG:-}" != "$ORIG_APK" ]]; then
+        echo "A base SDK 36 de teste requer seleção explícita em DT_APK_ORIG." >&2
+        exit 1
+      fi
+      version_label="VPN 5.0.7 BTUN (SDK 36, teste)" ;;
+    "$centralizado_sha") version_label="5.0.2 centralizado" ;;
+    8587cbd80fdbdd4cdb13c23bf2e652abb78746943fa11086cd16f96957181303) version_label="5.0.3 temas" ;;
+    e7e34062a33e318a69886b0ce26f8ed114e72aad62f65f6dd3926f4284bca8e2) version_label="5.0.4 tema padrão" ;;
+    83031a6650ca53fc197e5a73a6dd1c07b1d6783b395f95e4acef71ef835feba3) version_label="5.0.5 tema padrão" ;;
+  esac
+fi
+if [[ -n "${3:-}" && "$ORIG_APK" != "${DT_APK_ORIG:-}" && -z "$version_label" ]]; then
+  echo "Base não consta no catálogo. Confira a versão oficial e atualize pela opção 13." >&2
   exit 1
 fi
 tools=(apksigner python3 keytool)

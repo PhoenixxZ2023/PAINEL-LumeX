@@ -96,6 +96,14 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   const base = path.resolve(process.env[variant.env]);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const { appRoot, builderDir, certsDir, keysDir, dataDir, signKey, ca, reply, installedBase } = fixture(root, base, variant.name);
+  if (!variant.pin) {
+    // Simula uma nova versão publicada cujo upload ainda não terminou.
+    const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
+    const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    catalog['5.0.9'] = { ...catalog['5.0.8'], label: 'fixture 5.0.9' };
+    fs.writeFileSync(catalogPath, JSON.stringify(catalog));
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.9.apk'), 'upload incompleto');
+  }
   const grpcPort = await freePort();
   let panelPort = await freePort();
   while (panelPort === grpcPort) panelPort = await freePort();
@@ -148,6 +156,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
+  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.9\.apk/);
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
