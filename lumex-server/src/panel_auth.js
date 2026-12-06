@@ -111,6 +111,7 @@ class PanelAuth {
         req.path === '/api/auth/login' ||
         req.path === '/lumex.svg' ||
         req.path === '/style.css' ||
+        req.path === '/appearance.js' ||
         req.path === '/theme.css'
       ) {
         return next();

@@ -382,7 +382,7 @@
               <a class="btn primary hidden" id="downloadBuildApk" href="#">Baixar APK gerado</a>
             </div>
             <p class="build-hint" id="buildProgress">${esc(buildHint)}</p>
-            <pre id="buildLog" style="white-space:pre-wrap;max-height:320px;overflow:auto;padding:12px;border-radius:8px;background:#0b1020;margin:12px 0 0;">Aguardando compilação.</pre>
+            <pre id="buildLog" class="build-log">Aguardando compilação.</pre>
           </article>
 
           <article class="card build-card">
