@@ -48,6 +48,7 @@ base_sha=${base_sha%% *}
 centralizado_sha=c1316d5125ad6edec821d3434504eb1555d04dddb50a031fa8da264f7ef8ee72
 version_label=""
 case "$base_sha" in
+  0a8a9b5c3d7d869e7bb997fb6ef986dc8e23b0feffbc5a1ab0b9ed01050db8b4) version_label="VPN 5.0.8 (SDK 36)" ;;
   d88e19bef5cb0589af72263464b0e27b55efa585063400f112be0bc8505017ec) version_label="VPN 5.0.7 BTUN" ;;
   177f656dacfba841cc50e6b4480c75f6ee3b115c26ca5a7fdd8204a3232ca925)
     if [[ "${DT_APK_ORIG:-}" != "$ORIG_APK" ]]; then

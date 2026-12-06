@@ -1,0 +1,197 @@
+const assert = require('node:assert/strict');
+const { execFileSync, spawn } = require('node:child_process');
+const { createPublicKey, generateKeyPairSync, randomBytes, verify } = require('node:crypto');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { test } = require('node:test');
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(error => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+function run(command, ...args) {
+  return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+async function poll(check, failure) {
+  for (let i = 0; i < 200; i++) {
+    const result = await check();
+    if (result) return result;
+    await delay(250);
+  }
+  assert.fail(typeof failure === 'function' ? failure() : failure);
+}
+
+function fixture(root, base, name) {
+  const appRoot = path.resolve(__dirname, '..');
+  const builderDir = path.join(root, 'builder');
+  const certsDir = path.join(root, 'certs');
+  const keysDir = path.join(root, 'keys');
+  const dataDir = path.join(root, 'data');
+  const installedBase = path.join(builderDir, 'apk', name);
+  const signKey = path.join(keysDir, 'test-signing.p12');
+  const ca = path.join(certsDir, 'ca.pem');
+  const reply = path.join(certsDir, 'server_reply_key.json');
+  const serverKey = path.join(keysDir, 'server.key');
+  const serverCert = path.join(certsDir, 'server.pem');
+  const csr = path.join(root, 'server.csr');
+  const extension = path.join(root, 'server.ext');
+
+  fs.cpSync(path.join(appRoot, '..', 'lumex-apk-builder'), builderDir, {
+    recursive: true,
+    filter: file => !['work', 'dist', 'certs'].includes(path.basename(file)) &&
+      !file.endsWith('.apk'),
+  });
+  for (const dir of [certsDir, keysDir, dataDir, path.dirname(installedBase)]) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  }
+  fs.copyFileSync(base, installedBase);
+  fs.writeFileSync(path.join(dataDir, 'configs.json'), JSON.stringify([{ id: 1, name: 'Perfil E2E', status: 'ACTIVE' }]));
+  fs.writeFileSync(extension, 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n');
+  const caKey = path.join(root, 'ca.key');
+  run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', caKey,
+    '-out', ca, '-days', '1', '-subj', '/CN=LumeX Test CA');
+  run('openssl', 'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-keyout', serverKey,
+    '-out', csr, '-subj', '/CN=127.0.0.1');
+  run('openssl', 'x509', '-req', '-in', csr, '-CA', ca, '-CAkey', caKey, '-CAcreateserial',
+    '-out', serverCert, '-days', '1', '-extfile', extension);
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  fs.writeFileSync(path.join(keysDir, 'server_reply_key.pem'), privateKey.export({ format: 'pem', type: 'pkcs8' }));
+  fs.writeFileSync(reply, JSON.stringify({
+    alg: 'ES256', ...publicKey.export({ format: 'jwk' }),
+    spki_base64: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+  }));
+  return { appRoot, builderDir, certsDir, keysDir, dataDir, signKey, ca, reply, installedBase };
+}
+
+const variants = [
+  {
+    title: 'base estável 5.0.8', env: 'LUMEX_TEST_APK_508', name: 'LumeX-VPN-5.0.8.apk',
+    build: /Preparando LumeX VPN 5\.0\.8/, version: '5.0.8',
+  },
+  {
+    title: 'base experimental SDK 36', env: 'LUMEX_TEST_APK_507_SDK36',
+    name: 'LumeX-VPN-5.0.7-SDK36-debug.apk', pin: true,
+    build: /Preparando LumeX VPN 5\.0\.7 BTUN \(SDK 36, teste\)/, version: '5.0.7',
+  },
+];
+
+for (const variant of variants) test(variant.title + ': painel autenticado, assinatura e bundle gRPC verificado', {
+  skip: !process.env[variant.env] && 'Defina ' + variant.env + ' com o APK base indicado para executar.',
+  timeout: 90_000,
+}, async t => {
+  assert.ok(!fs.existsSync('/etc/lumex-apk-build.env'),
+    'Execute o E2E em um ambiente isolado, sem /etc/lumex-apk-build.env.');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumex-stable-e2e-'));
+  const base = path.resolve(process.env[variant.env]);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const { appRoot, builderDir, certsDir, keysDir, dataDir, signKey, ca, reply, installedBase } = fixture(root, base, variant.name);
+  const grpcPort = await freePort();
+  let panelPort = await freePort();
+  while (panelPort === grpcPort) panelPort = await freePort();
+  const panelPass = randomBytes(16).toString('hex');
+  const signPass = randomBytes(20).toString('hex');
+  const url = `http://127.0.0.1:${panelPort}`;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('DT_')));
+  const server = spawn(process.execPath, ['src/server.js'], {
+    cwd: appRoot,
+    env: {
+      ...env,
+      ...(variant.pin ? { DT_APK_ORIG: installedBase } : {}),
+      DT_APK_BUILDER_DIR: builderDir, DT_APK_SIGNING_KEY: signKey,
+      DT_APK_SIGNING_KEY_PASS: signPass, DT_DATA_DIR: dataDir, DT_CERTS_DIR: certsDir,
+      DT_KEYS_DIR: keysDir, DT_PUBLIC_HOST: '127.0.0.1', DT_PANEL_BIND: '127.0.0.1',
+      DT_PANEL_USER: 'e2e', DT_PANEL_PASS: panelPass, DT_TLS: '1',
+      DT_GRPC_PORT: String(grpcPort), DT_PANEL_PORT: String(panelPort),
+      DT_LOG_FILE: path.join(root, 'server.log'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  for (const stream of [server.stdout, server.stderr]) stream.on('data', chunk => { log += chunk; });
+  t.after(() => server.kill());
+  const login = await poll(async () => {
+    try {
+      return await fetch(`${url}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'e2e', password: panelPass }),
+      });
+    } catch { return null; }
+  }, () => log);
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  async function request(route, options = {}) {
+    const response = await fetch(url + route, { ...options, headers: { Cookie: cookie } });
+    assert.equal(response.status, 200, `HTTP ${response.status} em ${route}`);
+    return response;
+  }
+
+  const info = await (await request('/api/build-info')).json();
+  assert.equal(info.buildReady, true);
+  assert.ok(!JSON.stringify(info).includes(signPass));
+  const started = await (await request('/api/build', { method: 'POST' })).json();
+  const job = await poll(async () => {
+    const status = await (await request(`/api/build/${started.id}`)).json();
+    return status.status !== 'running' && status;
+  }, () => log);
+  assert.equal(job.status, 'done', job.log);
+  assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
+  assert.match(job.log, variant.build);
+  assert.ok(!job.log.includes(signPass));
+
+  const apk = path.join(root, 'download.apk');
+  const download = await request(`/api/build/${started.id}/download`);
+  fs.writeFileSync(apk, Buffer.from(await download.arrayBuffer()));
+  assert.match(run('apksigner', 'verify', '--verbose', '--print-certs', apk), /^Verifies/m);
+  run('zipalign', '-c', '-P', '16', '4', apk);
+  const badging = run('aapt', 'dump', 'badging', apk);
+  assert.match(badging, /^package: name='com\.phoenixxz2023\.lumex\.vpn'/m);
+  assert.ok(badging.split('\n')[0].includes("versionName='" + variant.version + "'"));
+  assert.match(badging, /^package: .*compileSdkVersion='36'/m);
+  const extracted = JSON.parse(run('python3', '-c', `
+import json, sys
+from zipfile import ZipFile
+assets = ['panel.json', 'ca.pem', 'server_reply_key.json']
+with ZipFile(sys.argv[1]) as z:
+    assert all(z.namelist().count('assets/' + name) == 1 for name in assets)
+    print(json.dumps({name: z.read('assets/' + name).decode() for name in assets}))
+`, apk));
+  const endpoint = JSON.parse(extracted['panel.json']);
+  assert.deepEqual(endpoint, { host: '127.0.0.1', port: grpcPort });
+  assert.equal(extracted['ca.pem'], fs.readFileSync(ca, 'utf8'));
+  assert.equal(extracted['server_reply_key.json'], fs.readFileSync(reply, 'utf8'));
+
+  const grpc = require('@grpc/grpc-js');
+  const protoLoader = require('@grpc/proto-loader');
+  const Service = grpc.loadPackageDefinition(protoLoader.loadSync(path.join(appRoot, 'protos/config.proto')))
+    .com.app.config.ConfigService;
+  const client = new Service(`${endpoint.host}:${endpoint.port}`,
+    grpc.credentials.createSsl(Buffer.from(extracted['ca.pem'])));
+  t.after(() => client.close());
+  const { bundle, sig } = await new Promise((resolve, reject) => {
+    let md;
+    const call = client.getMobileBundle({}, { deadline: new Date(Date.now() + 10_000) }, (error, bundle) => {
+      if (error) return reject(error);
+      resolve({ bundle, sig: md?.get('x-reply-sig')[0] });
+    });
+    call.on('metadata', value => { md = value; });
+  });
+  assert.ok(sig);
+  const embeddedKey = createPublicKey({
+    key: Buffer.from(JSON.parse(extracted['server_reply_key.json']).spki_base64, 'base64'),
+    format: 'der', type: 'spki',
+  });
+  assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
+  assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
+});
