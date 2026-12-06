@@ -84,7 +84,7 @@ O setup do build não importa automaticamente arquivos do DTunnel antigo, nem ed
 cd lumex-painel/lumex-apk-builder
 chmod +x sync_keys.sh build_apk.sh
 ./sync_keys.sh SEU_IP_OU_DOMINIO root
-./build_apk.sh SEU_IP_OU_DOMINIO 8443 "$PWD/apk/LumeX-VPN-5.0.8.apk"
+./build_apk.sh SEU_IP_OU_DOMINIO 8443
 ```
 O APK final assinado será gerado em `lumex-apk-builder/dist/LumeX-VPN.apk`.
 
@@ -134,28 +134,32 @@ Na configuração dedicada de exemplo do servidor BTUN 1.0.44, DTPROTO recebe TC
 
 ### Base estável LumeX VPN 5.0.8
 
-Atualize o painel e o compilador pela opção **13** antes de usar
-`LumeX-VPN-5.0.8.apk`. Coloque o arquivo na pasta `apk/` do compilador;
-o painel seleciona a base estável mais recente com o nome padrão e o
-compilador reconhece a 5.0.8 pelo SHA-256 exato:
-`0a8a9b5c3d7d869e7bb997fb6ef986dc8e23b0feffbc5a1ab0b9ed01050db8b4`.
+Em uma VPS existente, atualize pela opção **13**. Para usar a 5.0.8,
+coloque `LumeX-VPN-5.0.8.apk` em `apk/` (a opção **14** também copia
+o arquivo se ele já está em outro local da VPS). O APK base não vem embutido
+no instalador. Abra **Build APK** no painel e gere normalmente. A base usa
+compileSdk 36, targetSdk 35 e minSdk 29.
 
-A base usa compileSdk 36, targetSdk 35 e minSdk 29.
+Instalações novas usam seleção automática. Instalações existentes que já
+apontam para um nome oficial padrão na pasta `apk/` também entram nesse
+modo, sem baixar da versão já configurada. Se a sua estiver fixada em uma base experimental ou personalizada,
+use a opção **14** e responda **s** à pergunta sobre usar a base oficial
+mais recente. Quem quiser manter a base fixada pode responder **N**.
 
-Se você apontou `DT_APK_ORIG` explicitamente para o APK experimental
-`LumeX-VPN-5.0.7-SDK36-debug.apk`, ele continua selecionado mesmo com a
-5.0.8 na mesma pasta. Troque uma vez a configuração
-`DT_APK_ORIG` em `/etc/lumex-apk-build.env` para o caminho absoluto da base
-nova (exemplo para a instalação padrão):
+O compilador escolhe a versão oficial mais alta disponível e verifica o
+SHA-256 por conta própria. Se a mais recente estiver incompleta ou alterada,
+registra o motivo e usa uma oficial anterior válida, se houver. Builds de
+teste e arquivos que não estão no catálogo não entram na seleção automática.
+A versão realmente usada aparece em `Base selecionada:` no log.
 
-```ini
-DT_APK_ORIG=/var/lib/lumex/apk-build/lumex-apk-builder/apk/LumeX-VPN-5.0.8.apk
-```
-
-Se editou o arquivo, reinicie o serviço LumeX. Use **Build APK → Atualizar →
-Gerar APK** e instale o arquivo assinado pelo seu painel, não a base.
-Para atualizar uma instalação anterior com o mesmo identificador, preserve
-a keystore e a senha que assinaram o APK anterior.
+**Para publicar uma futura base oficial:** registre seu número de versão,
+SHA-256, descrição e, opcionalmente, tamanho em bytes no
+[`stable-bases.json`](lumex-apk-builder/patch/stable-bases.json). Entram nesse
+catálogo somente versões já compatíveis com o formato de configuração do
+painel. Em instalações atualizadas pela opção **13**, basta colocar a base
+oficial com o nome `LumeX-VPN-X.Y.Z.apk` em `apk/` e gerar novamente:
+não há SHA para digitar, nem alteração de configuração ou reinício para
+selecionar o arquivo. Continue assinando com a mesma keystore da VPS.
 
 ### Base experimental com SDK 36
 

@@ -27,6 +27,10 @@ function fixture(t) {
   for (const dir of [certsDir, keysDir, path.dirname(base), path.join(builderDir, 'patch')]) {
     fs.mkdirSync(dir, { recursive: true });
   }
+  for (const file of ['select_base.py', 'stable-bases.json']) {
+    fs.copyFileSync(path.join(__dirname, '..', '..', 'lumex-apk-builder', 'patch', file),
+      path.join(builderDir, 'patch', file));
+  }
   for (const file of ['ca.pem', 'server_reply_key.json']) fs.writeFileSync(path.join(certsDir, file), 'test');
   fs.writeFileSync(signingConfigFile, 'DT_APK_SIGNING_KEY_PASS=\n', { mode: 0o640 });
   process.env.DT_APK_BUILDER_DIR = builderDir;
@@ -45,7 +49,7 @@ test('separates missing compiler, base and signing prerequisites and blocks each
     compiler: false, baseApk: false, signing: false, validHost: true,
   });
   assert.throws(() => builder.startBuild(), /Compilador APK não instalado/);
-  fs.writeFileSync(script, 'mkdir -p dist\nprintf fixture > dist/LumeX-VPN.apk\n');
+  fs.writeFileSync(script, 'test "$#" -eq 2 || exit 2\necho "Base selecionada: LumeX-VPN-5.0.7.apk"\nmkdir -p dist\nprintf fixture > dist/LumeX-VPN.apk\n');
   fs.writeFileSync(path.join(builderDir, 'patch', 'patch_apk.py'), '# test fixture\n');
   assert.equal(builder.info().requirements.compiler, true);
   assert.throws(() => builder.startBuild(), /APK base não encontrado/);

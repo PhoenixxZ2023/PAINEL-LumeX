@@ -1,0 +1,19 @@
+{
+  "5.0.8": {
+    "sha256": "0a8a9b5c3d7d869e7bb997fb6ef986dc8e23b0feffbc5a1ab0b9ed01050db8b4",
+    "label": "VPN 5.0.8 (SDK 36)",
+    "bytes": 88315844
+  },
+  "5.0.7": {
+    "sha256": "d88e19bef5cb0589af72263464b0e27b55efa585063400f112be0bc8505017ec",
+    "label": "VPN 5.0.7 BTUN"
+  },
+  "5.0.6": {
+    "sha256": "af7159de57ff47af7670769caba570a6585ebbadd8ce78ffa4bb5f76efdd8e84",
+    "label": "VPN 5.0.6"
+  },
+  "5.0.5": {
+    "sha256": "00207eb0ec16e1b280b48e496ad9ca3b9c2c3e42153d482f18b9cd074ec60dea",
+    "label": "VPN 5.0.5"
+  }
+}

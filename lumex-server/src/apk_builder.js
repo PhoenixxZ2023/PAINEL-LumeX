@@ -72,31 +72,28 @@ class ApkBuilder {
 
   _baseApk() {
     const dir = path.join(this._builderDir(), 'apk');
-    const configured = process.env.DT_APK_ORIG || path.join(dir, 'LumeX-VPN-5.0.5.apk');
-    // Builds experimentais com este sufixo só são usados via DT_APK_ORIG.
-    const versionOf = name => /-SDK36-debug\.apk$/i.test(name) ? null
-      : /^LumeX-VPN[-_](\d+\.\d+\.\d+)(?:-[a-zA-Z0-9-]+)?\.apk$/.exec(name)?.[1];
-    const floor = versionOf(path.basename(configured));
-    if (!floor || path.dirname(configured) !== dir) return configured;
+    const configured = process.env.DT_APK_ORIG || 'auto';
+    const canonical = /^LumeX-VPN-([0-9]+\.[0-9]+\.[0-9]+)\.apk$/;
+    const floor = canonical.exec(path.basename(configured))?.[1];
+    if (configured !== 'auto'
+        && !(path.dirname(configured) === dir && floor)) {
+      return configured;
+    }
 
-    let entries;
+    // A tela verifica a presença. O compilador confere a integridade fora do
+    // processo web e pode descartar uma base incompleta sem bloquear o painel.
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch (err) {
-      if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(err.code)) return configured;
-      throw err;
-    }
-    const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-    let selected = configured;
-    let version = floor;
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      const candidate = versionOf(entry.name);
-      if (entry.isFile() && candidate && compare(candidate, version) > 0) {
-        version = candidate;
-        selected = path.join(dir, entry.name);
+      const catalog = JSON.parse(fs.readFileSync(
+        path.join(this._builderDir(), 'patch', 'stable-bases.json'), 'utf8'));
+      for (const version of Object.keys(catalog)) {
+        if (floor && version.localeCompare(floor, 'en', { numeric: true }) < 0) continue;
+        const candidate = path.join(dir, `LumeX-VPN-${version}.apk`);
+        if (this._isReadableFile(candidate) && !fs.lstatSync(candidate).isSymbolicLink()) return candidate;
       }
+    } catch {
+      // Instalação anterior ou arquivos removidos durante a consulta.
     }
-    return selected;
+    return null;
   }
 
   info(origApk = this._baseApk()) {
@@ -105,8 +102,9 @@ class ApkBuilder {
     const serverPem = fs.existsSync(path.join(this.certsDir, 'server.pem'));
     const replyPriv = fs.existsSync(path.join(this.keysDir, 'server_reply_key.pem'));
     const compiler = this._isReadableFile(this._makeScript())
-      && this._isReadableFile(path.join(this._builderDir(), 'patch', 'patch_apk.py'));
-    const baseApk = this._isReadableFile(origApk);
+      && ['patch_apk.py', 'stable-bases.json', 'select_base.py'].every(file =>
+        this._isReadableFile(path.join(this._builderDir(), 'patch', file)));
+    const baseApk = Boolean(origApk) && this._isReadableFile(origApk);
     const signing = this._signingPasswordConfigured();
     const validHost = Boolean(this.publicHost && this.publicHost.trim())
       && !/SEU_IP|DOMINIO|localhost|0\.0\.0\.0/i.test(this.publicHost);
@@ -165,7 +163,7 @@ class ApkBuilder {
       id,
       status: 'running',
       startedAt: new Date().toISOString(),
-      log: `Base selecionada: ${path.basename(origApk)}\n`,
+      log: '',
       error: null,
       apkPath: outApk,
       downloadUrl: `/api/build/${id}/download`,
@@ -173,7 +171,7 @@ class ApkBuilder {
     this.jobs.set(id, job);
     this.currentJobId = id;
 
-    const child = spawn('bash', [this._makeScript(), String(this.publicHost), String(this.grpcPort), origApk], {
+    const child = spawn('bash', [this._makeScript(), String(this.publicHost), String(this.grpcPort)], {
       cwd: builderDir,
       env: this._childEnv(),
     });
