@@ -19,15 +19,8 @@ function loadPrivateKey(keysDir) {
 }
 
 function signPayload(payloadStr, privateKeyPem) {
-  if (!privateKeyPem) return '';
-  try {
-    const sign = crypto.createSign('SHA256');
-    sign.update(Buffer.from(String(payloadStr), 'utf8'));
-    sign.end();
-    return sign.sign(privateKeyPem, 'base64');
-  } catch (_) {
-    return '';
-  }
+  if (!privateKeyPem) throw new Error('Chave privada de resposta ausente.');
+  return crypto.sign('sha256', Buffer.from(String(payloadStr), 'utf8'), privateKeyPem).toString('base64');
 }
 
 module.exports = { sha256Hex, loadPrivateKey, signPayload };

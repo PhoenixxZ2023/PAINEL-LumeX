@@ -132,27 +132,7 @@ if [[ ! -f "${CERTS_DIR}/ca.pem" || ! -f "${CERTS_DIR}/server.pem" ]]; then
   chmod 600 "${CA_KEY_DIR}/ca.key" "${KEYS_DIR}/server.key"
 fi
 
-if [[ ! -f "${KEYS_DIR}/server_reply_key.pem" || ! -f "${CERTS_DIR}/server_reply_key.json" ]]; then
-  echo "==> Gerando par de chaves ECDSA P-256 para assinatura de respostas..."
-  openssl ecparam -name prime256v1 -genkey -noout -out "${KEYS_DIR}/server_reply_key.pem" 2>/dev/null
-  chmod 600 "${KEYS_DIR}/server_reply_key.pem"
-  node -e '
-    const fs = require("fs");
-    const crypto = require("crypto");
-    const pem = fs.readFileSync(process.argv[1], "utf8");
-    const pub = crypto.createPublicKey(pem);
-    const jwk = pub.export({ format: "jwk" });
-    const spkiDer = pub.export({ format: "der", type: "spki" });
-    fs.writeFileSync(process.argv[2], JSON.stringify({
-      alg: "ES256",
-      kty: jwk.kty,
-      crv: jwk.crv,
-      x: jwk.x,
-      y: jwk.y,
-      spki_base64: spkiDer.toString("base64")
-    }, null, 2) + "\n");
-  ' "${KEYS_DIR}/server_reply_key.pem" "${CERTS_DIR}/server_reply_key.json"
-fi
+node "${APP_DIR}/src/reply_keys.js" "${KEYS_DIR}" "${CERTS_DIR}"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
   DEFAULT_PASS="$(openssl rand -base64 12 | tr -dc 'A-Za-z0-9' | head -c 14)"
@@ -160,7 +140,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 DT_PUBLIC_HOST=${PUBLIC_HOST}
 DT_GRPC_PORT=${GRPC_PORT}
 DT_PANEL_PORT=${PANEL_PORT}
-DT_PANEL_BIND=0.0.0.0
+DT_PANEL_BIND=127.0.0.1
 DT_TLS=1
 DT_DATA_DIR=${DATA_DIR}
 DT_CERTS_DIR=${CERTS_DIR}
@@ -170,7 +150,7 @@ DT_PANEL_PASS=${DEFAULT_PASS}
 EOF
   chmod 600 "${ENV_FILE}"
 elif ! grep -q '^DT_PANEL_BIND=' "${ENV_FILE}"; then
-  echo "DT_PANEL_BIND=0.0.0.0" >> "${ENV_FILE}"
+  echo "DT_PANEL_BIND=0.0.0.0" >> "${ENV_FILE}" # reinstalação de ambiente antigo
 fi
 
 if [[ ! -f "${BUILD_ENV_FILE}" ]]; then
@@ -249,13 +229,18 @@ if [[ ${LUMEX_MULTIPORT:-0} == 1 || -f /etc/lumex-multiport.interface ]]; then
 fi
 systemctl enable lumex-server
 systemctl restart lumex-server
+node "${APP_DIR}/src/check_ready.js" "$(systemctl show -p MainPID --value lumex-server)"
 
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 echo ""
 echo "======================================================"
 echo " LumeX Server instalado com sucesso!"
-echo " Painel Web : http://${DT_PUBLIC_HOST}:${DT_PANEL_PORT}"
+if [[ ${DT_PANEL_BIND:-} == 127.0.0.1 ]]; then
+  echo " Painel Web : local (127.0.0.1:${DT_PANEL_PORT}); ative HTTPS no menu lumex > 08."
+else
+  echo " Painel Web : http://${DT_PUBLIC_HOST}:${DT_PANEL_PORT} (acesso legado)"
+fi
 echo " Usuário    : ${DT_PANEL_USER:-admin}"
 if [[ -f "${DATA_DIR}/.panel_auth.json" ]]; then
   echo " Senha      : (personalizada, definida no painel)"
@@ -264,5 +249,5 @@ else
 fi
 echo " gRPC       : ${DT_PUBLIC_HOST}:${DT_GRPC_PORT} (TLS=${DT_TLS})"
 echo " Serviço    : usuário '${SERVICE_USER}' (sem root)"
-echo " AVISO      : o painel usa HTTP puro. Configure domínio + SSL no menu (lumex > 05)."
+echo " AVISO      : publique o painel somente via HTTPS (lumex > 08)."
 echo "======================================================"

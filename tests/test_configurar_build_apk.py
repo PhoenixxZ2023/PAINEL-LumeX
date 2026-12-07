@@ -119,8 +119,22 @@ class BuildSetupTest(unittest.TestCase):
             if [[ "$1" == show ]]; then echo 1337; fi
             exit 0
             """)
-        output = subprocess.run(["bash", str(update)], env=self.environ, text=True,
-                                capture_output=True, timeout=15, check=True).stdout
+        self.mock("node", """
+            if [[ "$1" == */check_ready.js ]]; then
+              [[ "$2" == 1337 && "${LUMEX_TEST_READY:-}" == yes ]]
+            else
+              exec /usr/bin/env PATH="$LUMEX_TEST_NODE_PATH" node "$@"
+            fi
+            """)
+        local_env = dict(self.environ, LUMEX_TEST_NODE_PATH=os.environ["PATH"])
+        failed = subprocess.run(["bash", str(update)], env=local_env, text=True,
+                                capture_output=True, timeout=15)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("Versão anterior restaurada", failed.stdout)
+        self.assertFalse((self.root / "opt/lumex-server/src/check_ready.js").exists())
+        self.assertTrue((self.root / "opt/lumex-server/src/server.js").exists())
+        output = subprocess.run(["bash", str(update)], env=dict(local_env, LUMEX_TEST_READY="yes"),
+                                text=True, capture_output=True, timeout=15, check=True).stdout
         self.assertIn("Compilador não instalado", output)
         self.assertFalse(self.build.exists())
         installed_repo = self.root / "opt/lumex-repo"

@@ -249,7 +249,11 @@ install_panel() {
     fi
   else
     chmod +x "${repo_base}/lumex-server/install.sh"
-    "${repo_base}/lumex-server/install.sh" "${host}" "${grpc_port}" "${panel_port}"
+    if ! "${repo_base}/lumex-server/install.sh" "${host}" "${grpc_port}" "${panel_port}"; then
+      echo "Instalação incompleta. Confira o erro acima."
+      pause
+      return 1
+    fi
   fi
 
   if ufw_active; then
@@ -386,6 +390,60 @@ disable_proxy() {
   fi
 }
 
+restrict_panel_to_https() (
+  load_env
+  local site="$NGINX_HTTPS_SITE" enabled="/etc/nginx/sites-enabled/${NGINX_HTTPS_SITE##*/}"
+  local domain port certificate backup confirm
+  local -a trust=()
+  [[ -f "$ENV_FILE" && -f "$site" && -f "$enabled" ]] && nginx -t || {
+    echo "Primeiro configure e teste o site HTTPS do painel pela opção 3."
+    return 1
+  }
+  domain=$(awk '$1=="server_name" {sub(/;$/, "", $2); print $2; exit}' "$site")
+  port=$(site_port "$site" https)
+  [[ "$domain" =~ ^([a-zA-Z0-9-]+\.)+[a-zA-Z0-9-]+$ && "$port" =~ ^[0-9]{1,5}$ ]] || {
+    echo "Não foi possível identificar o domínio ou a porta do site HTTPS."
+    return 1
+  }
+  certificate=$(awk '$1=="ssl_certificate" {sub(/;$/, "", $2); print $2; exit}' "$site")
+  if [[ "$certificate" == /etc/nginx/ssl/lumex-panel/* ]]; then
+    [[ -f "$certificate" ]] || return 1
+    trust=(--cacert "$certificate")
+  fi
+  probe_https() {
+    local body
+    body=$(curl --noproxy '*' -fsS --connect-timeout 3 --max-time 6 "${trust[@]}" \
+      --resolve "${domain}:${port}:127.0.0.1" "https://${domain}:${port}/") || return 1
+    grep -Fq 'id="loginForm"' <<< "$body"
+  }
+  probe_https || { echo "O Nginx não apresentou a tela de login do LumeX por HTTPS. Nada foi alterado."; return 1; }
+  echo "Confira se você consegue entrar em https://${domain}:${port} no navegador."
+  read -rp "Login HTTPS confirmado? Fechar o acesso administrativo por HTTP? [s/N] " confirm || return 1
+  [[ "${confirm,,}" == s ]] || return 0
+
+  exec 9>/run/lumex-update.lock
+  flock -n 9 || { echo "Conclua a atualização/configuração em andamento primeiro."; return 1; }
+  backup=$(mktemp "${ENV_FILE}.https.XXXXXXXX") || return 1
+  cp -p -- "$ENV_FILE" "$backup" || { rm -f -- "$backup"; return 1; }
+  restore_panel_env() {
+    if ! mv -f -- "$backup" "$ENV_FILE" || ! systemctl restart lumex-server; then
+      echo "Não foi possível restaurar automaticamente. Confira $ENV_FILE e o serviço."
+      return 1
+    fi
+    echo "A configuração anterior do painel foi restaurada."
+  }
+  if ! set_env_var DT_PANEL_BIND 127.0.0.1 ||
+     ! set_env_var DT_PANEL_HTTPS_ONLY 1 ||
+     ! systemctl restart lumex-server ||
+     ! timeout 16 node "$APP_DIR/src/check_ready.js" "$(systemctl show -p MainPID --value lumex-server)" ||
+     ! probe_https; then
+    restore_panel_env
+    return 1
+  fi
+  rm -f -- "$backup"
+  echo "Painel restrito ao HTTPS; acesso HTTP direto ao LumeX desativado."
+)
+
 web_menu() {
   local choice confirm
   while true; do
@@ -405,6 +463,7 @@ web_menu() {
     box_opt "6" "DESATIVAR SITE HTTPS DO PAINEL"
     box_subsep
     box_opt "7" "DESINSTALAR NGINX DA VPS"
+    box_opt "8" "RESTRINGIR PAINEL AO HTTPS (APÓS TESTAR LOGIN)"
     box_opt "0" "VOLTAR AO MENU PRINCIPAL"
     box_bottom
     read -rp "$(echo -e "${C}DIGITE A OPÇÃO: ${NC}")" choice || return
@@ -424,6 +483,7 @@ web_menu() {
           if (( ${#packages[@]} )); then apt-get remove "${packages[@]}" || echo "Remoção não concluída."
           else echo "Nenhum pacote Nginx instalado pelo apt."; fi
         fi ;;
+      8) restrict_panel_to_https || echo "Confira a mensagem acima." ;;
       0|00) return 0 ;;
       *) echo "Opção inválida." ;;
     esac

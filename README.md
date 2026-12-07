@@ -57,6 +57,13 @@ Painel LumeX/
 
 ---
 
+## Acesso administrativo e continuidade dos APKs
+
+- Em instalações novas, a porta interna do painel escuta apenas em `127.0.0.1`. Use **lumex → 08 → 3** para publicar o painel por HTTPS. A opção **08 → 8** confirma o acesso HTTPS antes de bloquear o painel administrativo por HTTP e mantém a configuração anterior se o teste falhar. A atualização não muda automaticamente o endereço de escuta de instalações existentes.
+- Não há senha embutida de fallback. Senhas já configuradas e senhas personalizadas são mantidas. Se uma instalação antiga não tiver senha, use **lumex → 11** pelo SSH para configurar uma.
+- Preserve a chave privada de resposta, a CA e a keystore Android. Se o JSON público de resposta for perdido, reconstrua-o sem trocar a chave: o instalador reaproveita o PEM existente. Se houver material inconsistente ou estiver faltando a chave privada, restaure os arquivos do backup em vez de criar outro par.
+- O painel só abre após comprovar localmente que o gRPC entrega uma resposta assinada e que a assinatura confere. A opção **13** valida essa prontidão antes de confirmar a atualização. Isso não muda a autenticação dos perfis no gRPC.
+
 ## Aparência do Painel Web
 
 No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e **Escuro**. No modo Sistema, o painel acompanha as mudanças de aparência do dispositivo sem recarregar. A preferência fica no navegador e não altera os temas do APK.
