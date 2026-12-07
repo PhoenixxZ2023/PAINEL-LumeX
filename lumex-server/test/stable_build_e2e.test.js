@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.14 com notificação de VPN', env: 'LUMEX_TEST_APK_514', name: 'LumeX-VPN-5.0.14.apk',
+    build: /Preparando LumeX VPN 5\.0\.14/, version: '5.0.14', optimizedLauncher: true,
+  },
+  {
     title: 'base estável 5.0.12 com foco temático', env: 'LUMEX_TEST_APK_512', name: 'LumeX-VPN-5.0.12.apk',
     build: /Preparando LumeX VPN 5\.0\.12/, version: '5.0.12', launcher: 'ic_launcher_lx.xml',
   },
@@ -116,9 +120,9 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['5.0.13'] = { ...catalog['5.0.8'], label: 'fixture 5.0.13' };
+    catalog['5.0.99'] = { ...catalog['5.0.8'], label: 'fixture 5.0.99' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.13.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'upload incompleto');
   }
   const grpcPort = await freePort();
   let panelPort = await freePort();
@@ -172,7 +176,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.13\.apk/);
+  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.99\.apk/);
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
@@ -187,6 +191,15 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   if (variant.launcher) {
     const app = badging.split('\n').find(line => line.startsWith('application: '));
     assert.ok(app && app.includes(variant.launcher), badging);
+  }
+  if (variant.optimizedLauncher) {
+    // Release APKs can shorten filenames without changing the logical resource.
+    const resources = run('aapt', 'dump', 'resources', apk);
+    const iconId = resources.match(/spec resource (0x[0-9a-f]+) com\.phoenixxz2023\.lumex\.vpn:mipmap\/ic_launcher_lx:/)?.[1];
+    assert.ok(iconId, 'O recurso de ícone LX está ausente');
+    const manifest = run('aapt', 'dump', 'xmltree', apk, 'AndroidManifest.xml');
+    assert.ok(manifest.split('\n').some(line => line.includes('android:icon(') && line.endsWith('=@' + iconId)));
+    assert.ok(!badging.includes('application-debuggable'));
   }
   const extracted = JSON.parse(run('python3', '-c', `
 import json, sys
