@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
-const { createPublicKey, generateKeyPairSync, randomBytes, verify } = require('node:crypto');
+const { createHash, createPublicKey, generateKeyPairSync, randomBytes, verify } = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -223,4 +223,27 @@ with ZipFile(sys.argv[1]) as z:
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
+  if (variant.version === '5.0.12' && process.env.LUMEX_TEST_APK_508) {
+    // Retire a base recente numa VPS de teste e gere um APK diferente na mesma sessão.
+    // O primeiro link deve continuar entregando exatamente seu arquivo original.
+    const previousHash = createHash('sha256').update(fs.readFileSync(apk)).digest('hex');
+    fs.unlinkSync(installedBase);
+    fs.copyFileSync(process.env.LUMEX_TEST_APK_508, path.join(builderDir, 'apk', 'LumeX-VPN-5.0.8.apk'));
+    const second = await (await request('/api/build', { method: 'POST' })).json();
+    assert.notEqual(second.id, started.id);
+    const secondJob = await poll(async () => {
+      const result = await (await request(`/api/build/${second.id}`)).json();
+      return result.status !== 'running' && result;
+    }, () => log);
+    assert.equal(secondJob.status, 'done', secondJob.log);
+    assert.match(secondJob.log, /Base selecionada: LumeX-VPN-5\.0\.8\.apk/);
+    const downloadHash = async id => {
+      const response = await request(`/api/build/${id}/download`);
+      const hash = createHash('sha256');
+      for await (const chunk of response.body) hash.update(chunk);
+      return hash.digest('hex');
+    };
+    assert.notEqual(await downloadHash(second.id), previousHash);
+    assert.equal(await downloadHash(started.id), previousHash);
+  }
 });

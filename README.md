@@ -85,6 +85,19 @@ No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e *
 
 ---
 
+## Edição e recuperação dos dados
+
+Conexões, categorias, endpoints, textos e temas continuam em JSON. O painel
+valida os registros antes de gravar e publica cada arquivo com uma troca
+atômica, sem deixar a versão anterior truncada quando a escrita é interrompida.
+O botão **Restaurar** valida o backup antes de trocar os dados.
+
+Se outra aba salvar a mesma lista ou os temas primeiro, o painel recusa a
+edição desatualizada em vez de sobrescrever a versão mais recente. Copie as
+alterações que deseja manter antes de atualizar a tela e reaplicá-las.
+
+---
+
 ## Compilação e Assinatura do APK (`lumex-apk-builder`)
 
 ### Opção 1: Direto pelo Painel Web (na própria VPS)
@@ -94,6 +107,14 @@ No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e *
 4. No painel web, abra **Build APK → Atualizar**. A tela indica separadamente se falta o compilador, a base ou a configuração da assinatura. Clique em **Gerar APK agora** quando todos os requisitos estiverem prontos.
 
 O setup do build não importa automaticamente arquivos do DTunnel antigo, nem edita perfis, temas ou certificados do servidor.
+
+Cada build feito no painel guarda seu próprio APK: um link de download não passa
+a entregar o arquivo de uma compilação nova. A compilação web tem limite de
+10 minutos por padrão e libera a fila em caso de timeout. Para ajustar esse
+limite, defina `DT_APK_BUILD_TIMEOUT_SECONDS` no ambiente do serviço.
+Os downloads recentes continuam disponíveis após reiniciar o painel, até o
+limite de 5 builds concluídos e por até 7 dias. Guarde uma cópia do APK se
+precisar mantê-lo por mais tempo.
 
 ### Opção 2: Manualmente em um PC Linux / WSL
 ```bash
