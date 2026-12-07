@@ -81,11 +81,14 @@
     t._t = setTimeout(() => (t.className = 'toast'), 3200);
   }
 
+  let returningToLogin = false;
   async function api(url, opts) {
     const res = await fetch(url, opts);
     if (res.status === 401) {
-      toast('Sessão expirada. Redirecionando para o login…', 'err');
-      setTimeout(() => location.reload(), 900);
+      if (!returningToLogin) {
+        returningToLogin = true;
+        location.replace('/?sessao=expirada');
+      }
       throw new Error('Sessão expirada');
     }
     if (!res.ok) {
@@ -1882,8 +1885,26 @@
     });
   }
 
+  function bindSessionActivity() {
+    let nextReportAt = 0;
+    const report = event => {
+      if (!event.isTrusted || returningToLogin) return;
+      const now = performance.now();
+      if (now < nextReportAt) return;
+      nextReportAt = now + 3000;
+      api('/api/auth/activity', { method: 'POST' }).catch(() => {});
+    };
+    for (const name of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) {
+      document.addEventListener(name, report, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadStatus(); // verifica, sem estender o prazo
+    });
+  }
+
   async function boot() {
     bind();
+    bindSessionActivity();
     await Promise.all([loadSchema(), loadMeta()]);
     selectTab('home');
     loadStatus();

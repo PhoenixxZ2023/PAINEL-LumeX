@@ -4,13 +4,15 @@ const crypto = require('crypto');
 
 const COOKIE_NAME = 'dt_panel_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_IDLE_MS = 10 * 60 * 1000;
 
 class PanelAuth {
-  constructor({ dataDir, defaultUser = 'admin', defaultPass = '' }) {
+  constructor({ dataDir, defaultUser = 'admin', defaultPass = '', now = Date.now }) {
     this.authFile = path.join(dataDir, '.panel_auth.json');
     this.defaultUser = defaultUser;
     this.defaultPass = defaultPass;
     this.sessions = new Map();
+    this.now = now;
   }
 
   _readCustom() {
@@ -71,7 +73,11 @@ class PanelAuth {
 
   createSession(user) {
     const token = crypto.randomBytes(32).toString('hex');
-    this.sessions.set(token, { user, expiresAt: Date.now() + SESSION_TTL_MS });
+    const now = this.now();
+    for (const [id, session] of this.sessions) {
+      if (now >= session.expiresAt || now >= session.idleUntil) this.sessions.delete(id);
+    }
+    this.sessions.set(token, { user, expiresAt: now + SESSION_TTL_MS, idleUntil: now + SESSION_IDLE_MS });
     return token;
   }
 
@@ -97,12 +103,19 @@ class PanelAuth {
     if (!token) return null;
     const sess = this.sessions.get(token);
     if (!sess) return null;
-    if (Date.now() > sess.expiresAt) {
+    const now = this.now();
+    if (now >= sess.expiresAt || now >= sess.idleUntil) {
       this.sessions.delete(token);
       return null;
     }
-    sess.expiresAt = Date.now() + SESSION_TTL_MS;
     return { token, ...sess };
+  }
+
+  touchSession(req) {
+    const session = this.getSession(req);
+    if (!session) return false;
+    this.sessions.get(session.token).idleUntil = this.now() + SESSION_IDLE_MS;
+    return true;
   }
 
   middleware(loginPagePath) {
@@ -116,6 +129,9 @@ class PanelAuth {
         req.path === '/theme.css'
       ) {
         return next();
+      }
+      if (req.path.startsWith('/api/') || req.path === '/' || req.path.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-store');
       }
       const sess = this.getSession(req);
       if (sess) {
@@ -131,4 +147,4 @@ class PanelAuth {
   }
 }
 
-module.exports = { PanelAuth, COOKIE_NAME };
+module.exports = { PanelAuth, COOKIE_NAME, SESSION_TTL_MS };

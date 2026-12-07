@@ -5,7 +5,7 @@ const express = require('express');
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 
-const { PanelAuth, COOKIE_NAME } = require('./panel_auth');
+const { PanelAuth, COOKIE_NAME, SESSION_TTL_MS } = require('./panel_auth');
 const { sha256Hex, loadPrivateKey, signPayload } = require('./crypto');
 const { describeReplyKey, verifyReplyKey } = require('./reply_keys');
 const { verifyGrpcReadiness } = require('./grpc_readiness');
@@ -409,7 +409,7 @@ const loginLimiter = new LoginLimiter({ maxFails: 5, windowMs: 15 * 60 * 1000, l
 // para não quebrar o acesso direto por HTTP em instalações sem Nginx.
 function sessionCookie(req, token) {
   const flags = ['Path=/', 'HttpOnly', 'SameSite=Strict'];
-  if (token) flags.push(`Max-Age=${12 * 60 * 60}`);
+  if (token) flags.push(`Max-Age=${SESSION_TTL_MS / 1000}`);
   else flags.push('Max-Age=0');
   if (req.secure || process.env.DT_COOKIE_SECURE === '1') flags.push('Secure');
   return `${COOKIE_NAME}=${token ? encodeURIComponent(token) : ''}; ${flags.join('; ')}`;
@@ -442,6 +442,12 @@ app.post('/api/auth/logout', (req, res) => {
   auth.destroySession(req.sessionToken);
   res.setHeader('Set-Cookie', sessionCookie(req, null));
   res.json({ ok: true });
+});
+
+// Atualizações automáticas e consultas normais não estendem a sessão.
+app.post('/api/auth/activity', (req, res) => {
+  if (!auth.touchSession(req)) return res.status(401).json({ error: 'Sessão expirada.' });
+  return res.json({ ok: true });
 });
 
 app.get('/api/auth/state', (_req, res) => {

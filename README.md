@@ -59,6 +59,9 @@ Painel LumeX/
 
 ## Acesso administrativo e continuidade dos APKs
 
+- A sessão administrativa termina após **10 minutos sem interação**, mesmo com o painel ou uma compilação abertos. Consultas automáticas não renovam a sessão. O limite absoluto permanece em 12 horas desde o login. Um build em andamento no servidor não é cancelado pelo fim da sessão.
+- Para trocar o nome de login, use **lumex → 08 → 9**. A senha atual é mantida. Se o serviço estiver ativo, o menu o reinicia para invalidar sessões anteriores; evite executar a troca durante um build.
+
 - Em instalações novas, a porta interna do painel escuta apenas em `127.0.0.1`. Use **lumex → 08 → 3** para publicar o painel por HTTPS. A opção **08 → 8** confirma o acesso HTTPS antes de bloquear o painel administrativo por HTTP e mantém a configuração anterior se o teste falhar. A atualização não muda automaticamente o endereço de escuta de instalações existentes.
 - Não há senha embutida de fallback. Senhas já configuradas e senhas personalizadas são mantidas. Se uma instalação antiga não tiver senha, use **lumex → 11** pelo SSH para configurar uma.
 - Preserve a chave privada de resposta, a CA e a keystore Android. Se o JSON público de resposta for perdido, reconstrua-o sem trocar a chave: o instalador reaproveita o PEM existente. Se houver material inconsistente ou estiver faltando a chave privada, restaure os arquivos do backup em vez de criar outro par.

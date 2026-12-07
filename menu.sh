@@ -444,6 +444,62 @@ restrict_panel_to_https() (
   echo "Painel restrito ao HTTPS; acesso HTTP direto ao LumeX desativado."
 )
 
+change_panel_username() (
+  load_env
+  local auth_file="${DT_DATA_DIR:-$DATA_DIR}/.panel_auth.json"
+  local tool="$APP_DIR/src/panel_username.js" requested confirm current backup
+  [[ -f "$ENV_FILE" && -f "$tool" ]] || { echo "Instale ou atualize o Painel LumeX primeiro."; return 1; }
+  [[ ! -L "$ENV_FILE" && ! -L "$auth_file" ]] || { echo "Arquivos de credenciais inválidos."; return 1; }
+  current=$(node "$tool" show "$auth_file") || return 1
+  current=${current:-$DT_PANEL_USER}
+  echo "Usuário atual: $current"
+  read -rp "Novo usuário administrativo: " requested || return 1
+  [[ "$requested" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$ ]] || {
+    echo "Use de 3 a 32 letras, números, pontos, hífens ou sublinhados; comece com letra ou número."
+    return 1
+  }
+  [[ "$requested" != "$current" ]] || { echo "O usuário já está configurado."; return 0; }
+  read -rp "A alteração mantém a senha, reinicia o painel e encerra sessões abertas. Continuar? [s/N] " confirm || return 1
+  [[ "${confirm,,}" == s ]] || return 0
+
+  exec 9>/run/lumex-update.lock
+  flock -n 9 || { echo "Conclua a atualização/configuração em andamento primeiro."; return 1; }
+  backup=$(mktemp -d /etc/.lumex-username.XXXXXXXX) || return 1
+  local was_active=0 saved=0 completed=0
+  if systemctl is-active --quiet lumex-server; then was_active=1; fi
+  rollback_username() {
+    local code=$? restored=1
+    trap - EXIT INT TERM
+    if (( saved && !completed )); then
+      cp -p -- "$backup/env" "$ENV_FILE" || restored=0
+      if [[ -f "$backup/auth" ]]; then cp -p -- "$backup/auth" "$auth_file" || restored=0; fi
+      if (( was_active )); then systemctl restart lumex-server || restored=0
+      else systemctl stop lumex-server || restored=0; fi
+      if (( restored )); then echo "A alteração falhou; as credenciais anteriores foram restauradas."
+      else echo "Falha na restauração automática. O backup protegido permanece em $backup."; exit 1; fi
+    fi
+    rm -rf -- "$backup"
+    exit "$code"
+  }
+  trap rollback_username EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if (( was_active )); then systemctl stop lumex-server || return 1; fi
+  if ! cp -p -- "$ENV_FILE" "$backup/env" ||
+     { [[ -e "$auth_file" ]] && ! cp -p -- "$auth_file" "$backup/auth"; }; then
+    if (( was_active )); then systemctl start lumex-server || true; fi
+    return 1
+  fi
+  saved=1
+  node "$tool" change "$ENV_FILE" "$auth_file" "$requested" || return 1
+  if (( was_active )); then
+    systemctl start lumex-server || return 1
+    timeout 16 node "$APP_DIR/src/check_ready.js" "$(systemctl show -p MainPID --value lumex-server)" || return 1
+  fi
+  completed=1
+  echo "Usuário alterado para $requested. A senha não mudou."
+)
+
 web_menu() {
   local choice confirm
   while true; do
@@ -464,6 +520,7 @@ web_menu() {
     box_subsep
     box_opt "7" "DESINSTALAR NGINX DA VPS"
     box_opt "8" "RESTRINGIR PAINEL AO HTTPS (APÓS TESTAR LOGIN)"
+    box_opt "9" "ALTERAR USUÁRIO DO PAINEL ADMINISTRATIVO"
     box_opt "0" "VOLTAR AO MENU PRINCIPAL"
     box_bottom
     read -rp "$(echo -e "${C}DIGITE A OPÇÃO: ${NC}")" choice || return
@@ -484,6 +541,7 @@ web_menu() {
           else echo "Nenhum pacote Nginx instalado pelo apt."; fi
         fi ;;
       8) restrict_panel_to_https || echo "Confira a mensagem acima." ;;
+      9) change_panel_username || echo "Confira a mensagem acima." ;;
       0|00) return 0 ;;
       *) echo "Opção inválida." ;;
     esac
@@ -814,7 +872,9 @@ show_credentials() {
   box_line "${C}HOST     : ${W}${DT_PUBLIC_HOST}"
   box_line "${C}PAINEL   : ${W}$(panel_url)"
   box_line "${C}GRPC     : ${W}${DT_PUBLIC_HOST}:${DT_GRPC_PORT} ${Y}(${W}TLS=${DT_TLS}${Y})"
-  box_line "${C}USUÁRIO  : ${W}${DT_PANEL_USER}"
+  local panel_user
+  panel_user=$(node "$APP_DIR/src/panel_username.js" show "${DT_DATA_DIR:-$DATA_DIR}/.panel_auth.json") || panel_user=
+  box_line "${C}USUÁRIO  : ${W}${panel_user:-$DT_PANEL_USER}"
   # Se a senha foi trocada no painel, DT_PANEL_PASS do .env está desatualizada e não vale mais.
   if [[ -f "${DATA_DIR}/.panel_auth.json" ]]; then
     box_line "${C}SENHA    : ${W}PERSONALIZADA ${Y}(DEFINIDA NO PAINEL)"

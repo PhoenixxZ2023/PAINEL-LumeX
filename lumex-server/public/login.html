@@ -49,11 +49,11 @@
       <form class="login-form" id="loginForm">
         <label class="fld">
           <span>Usuário</span>
-          <input type="text" id="user" value="admin" autocomplete="username" required>
+          <input type="text" id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
         </label>
         <label class="fld">
           <span>Senha</span>
-          <input type="password" id="pass" autocomplete="current-password" required autofocus>
+          <input type="password" id="pass" autocomplete="current-password" required>
         </label>
         <p class="form-error hidden" role="alert" id="loginErr"></p>
         <button class="btn primary" type="submit">Entrar no painel</button>
@@ -61,6 +61,11 @@
     </section>
   </main>
   <script>
+    if (new URLSearchParams(location.search).get('sessao') === 'expirada') {
+      const err = document.getElementById('loginErr');
+      err.textContent = 'Sua sessão terminou. Entre novamente.';
+      err.classList.remove('hidden');
+    }
     document.getElementById('loginForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const err = document.getElementById('loginErr');
@@ -76,7 +81,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Falha no login');
-        location.reload();
+        location.replace('/');
       } catch (e) {
         err.textContent = e.message;
         err.classList.remove('hidden');
