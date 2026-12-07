@@ -511,7 +511,7 @@ web_menu() {
     box_line "${C}NGINX: $(get_nginx_label)"
     box_line "${C}ACESSO: ${W}$(panel_url)"
     box_sep
-    box_opt "1" "VER CREDENCIAIS E ENDPOINTS"
+    box_opt "1" "VER ENDEREÇOS E DADOS DE ACESSO"
     box_opt "2" "ATIVAR OU ALTERAR PORTA HTTP DO NGINX"
     box_opt "3" "ATIVAR HTTPS / ESCOLHER CERTIFICADO"
     box_opt "4" "ATIVAR OU ALTERAR PORTA HTTPS"
@@ -520,7 +520,6 @@ web_menu() {
     box_subsep
     box_opt "7" "DESINSTALAR NGINX DA VPS"
     box_opt "8" "RESTRINGIR PAINEL AO HTTPS (APÓS TESTAR LOGIN)"
-    box_opt "9" "ALTERAR USUÁRIO DO PAINEL ADMINISTRATIVO"
     box_opt "0" "VOLTAR AO MENU PRINCIPAL"
     box_bottom
     read -rp "$(echo -e "${C}DIGITE A OPÇÃO: ${NC}")" choice || return
@@ -541,7 +540,6 @@ web_menu() {
           else echo "Nenhum pacote Nginx instalado pelo apt."; fi
         fi ;;
       8) restrict_panel_to_https || echo "Confira a mensagem acima." ;;
-      9) change_panel_username || echo "Confira a mensagem acima." ;;
       0|00) return 0 ;;
       *) echo "Opção inválida." ;;
     esac
@@ -878,7 +876,7 @@ show_credentials() {
   # Se a senha foi trocada no painel, DT_PANEL_PASS do .env está desatualizada e não vale mais.
   if [[ -f "${DATA_DIR}/.panel_auth.json" ]]; then
     box_line "${C}SENHA    : ${W}PERSONALIZADA ${Y}(DEFINIDA NO PAINEL)"
-    box_line "${C}ESQUECEU? ${Y}USE A OPÇÃO ${W}11${Y} PARA REDEFINIR."
+    box_line "${C}ESQUECEU? ${Y}USE ${W}11 → 2${Y} PARA REDEFINIR."
   else
     box_line "${C}SENHA    : ${W}${DT_PANEL_PASS}"
   fi
@@ -916,6 +914,28 @@ reset_panel_password() {
   echo -e "${C}SENHA   : ${W}${new_pass}${NC}"
   echo -e "${Y}ALTERE-A NO PAINEL (ALTERAR SENHA) APÓS O PRIMEIRO ACESSO.${NC}"
   pause
+}
+
+credentials_menu() {
+  local choice
+  while true; do
+    clear
+    box_top
+    box_center "${C}CREDENCIAIS DO PAINEL ADMINISTRATIVO"
+    box_sep
+    box_opt "1" "ALTERAR USUÁRIO DO PAINEL"
+    box_opt "2" "REDEFINIR SENHA DO PAINEL"
+    box_opt "0" "VOLTAR AO MENU PRINCIPAL"
+    box_bottom
+    read -rp "$(echo -e "${C}DIGITE A OPÇÃO: ${NC}")" choice || return 0
+    case "$choice" in
+      1|01) change_panel_username || echo "Confira a mensagem acima."
+            pause ;;
+      2|02) reset_panel_password ;;
+      0|00) return 0 ;;
+      *) echo "Opção inválida."; pause ;;
+    esac
+  done
 }
 
 uninstall_panel() {
@@ -985,7 +1005,7 @@ while true; do
   box_opt "08" "PAINEL WEB • NGINX, CERTIFICADOS E ACESSO"
   box_opt "09" "MONITORAR LOGS EM TEMPO REAL (CTRL+C SAI)"
   box_opt "10" "DESINSTALAR PAINEL COMPLETAMENTE"
-  box_opt "11" "REDEFINIR SENHA DO PAINEL"
+  box_opt "11" "CREDENCIAIS DO PAINEL ADMINISTRATIVO"
   box_opt "13" "ATUALIZAR GERENCIADOR, PAINEL E COMPILADOR"
   box_opt "14" "CONFIGURAR BUILD APK (SEM REINSTALAR PAINEL)"
   box_subsep
@@ -1006,7 +1026,7 @@ while true; do
     8|08|12) web_menu ;;
     9|09) clear; tail -n 50 -f "${LOG_FILE}" || true ;;
     10)   uninstall_panel ;;
-    11)   reset_panel_password ;;
+    11)   credentials_menu ;;
     13)   if bash "$REPO_DIR/atualizar.sh"; then exec bash "$REPO_DIR/menu.sh"; fi
           pause ;;
     14)   clear
