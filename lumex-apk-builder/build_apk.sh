@@ -2,6 +2,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Parâmetro interno do painel, capturado antes de importar a configuração CLI.
+readonly PANEL_JOB_DIR="${LUMEX_BUILD_JOB_DIR:-}"
 # Quando chamado pelo painel (usuário "lumex"), as variáveis DT_APK_* já vêm no ambiente.
 # O arquivo só é lido se o usuário atual tiver permissão (root ou grupo lumex).
 if [[ -r /etc/lumex-apk-build.env ]]; then
@@ -17,6 +19,16 @@ ORIG_APK="${3:-${DT_APK_ORIG:-auto}}"
 CERTS_DIR="${SCRIPT_DIR}/certs"
 WORK_DIR="${SCRIPT_DIR}/work"
 DIST_DIR="${SCRIPT_DIR}/dist"
+if [[ -n "$PANEL_JOB_DIR" ]]; then
+  if [[ ! -d "$PANEL_JOB_DIR" || "${PANEL_JOB_DIR%/*}" != "$DIST_DIR/.lumex-jobs" ||
+        ! "${PANEL_JOB_DIR##*/}" =~ ^build-[a-f0-9]{12}$ ]]; then
+    echo "Diretório de build do painel inválido." >&2
+    exit 1
+  fi
+  CERTS_DIR="$PANEL_JOB_DIR/certs"
+  WORK_DIR="$PANEL_JOB_DIR/work"
+  DIST_DIR="$PANEL_JOB_DIR"
+fi
 OUT_ALIGNED="${WORK_DIR}/dt_patched_aligned.apk"
 OUT_SIGNED="${DIST_DIR}/LumeX-VPN.apk"
 
@@ -84,11 +96,17 @@ if [[ ! -f "${KEYSTORE}" ]]; then
     echo "Configure DT_APK_SIGNING_KEY_PASS antes de criar a keystore." >&2
     exit 1
   fi
-  keytool -genkeypair -v -keystore "${KEYSTORE}" -alias "${KEY_ALIAS}" \
-    -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass:env DT_APK_SIGNING_KEY_PASS -keypass:env DT_APK_SIGNING_KEY_PASS \
-    -dname "CN=LumeX, OU=Mobile, O=LumeX, L=BR, ST=SP, C=BR"
-  chmod 600 "${KEYSTORE}"
+  (
+    key_dir=$(mktemp -d "$(dirname "${KEYSTORE}")/.lumex-signing.XXXXXXXX")
+    trap 'rm -rf -- "$key_dir"' EXIT
+    keytool -genkeypair -v -keystore "$key_dir/key.jks" -alias "${KEY_ALIAS}" \
+      -keyalg RSA -keysize 2048 -validity 10000 \
+      -storepass:env DT_APK_SIGNING_KEY_PASS -keypass:env DT_APK_SIGNING_KEY_PASS \
+      -dname "CN=LumeX, OU=Mobile, O=LumeX, L=BR, ST=SP, C=BR"
+    chmod 600 "$key_dir/key.jks"
+    # Uma compilação concorrente não pode sobrescrever a chave já criada.
+    ln -T -- "$key_dir/key.jks" "${KEYSTORE}" || [[ -f "${KEYSTORE}" ]]
+  )
 elif [[ -z "${KEY_PASS}" ]]; then
   # Não existe mais senha padrão embutida no script. Keystores criadas por versões antigas
   # usavam "lumex2026": informe-a (ou troque-a com keytool -storepasswd) em DT_APK_SIGNING_KEY_PASS.
@@ -156,13 +174,16 @@ apktool b "${resource_args[@]}" "${WORK_DIR}/decompiled" -o "${WORK_DIR}/dt_unal
 
 echo "==> Alinhando e assinando APK..."
 zipalign -f -p 4 "${WORK_DIR}/dt_unaligned.apk" "${OUT_ALIGNED}"
+temp=$(mktemp -d "${DIST_DIR}/.build-legacy.XXXXXXXX")
+trap 'rm -rf -- "$temp"' EXIT
 apksigner sign \
   --ks "${KEYSTORE}" \
   --ks-key-alias "${KEY_ALIAS}" \
   --ks-pass env:DT_APK_SIGNING_KEY_PASS \
   --key-pass env:DT_APK_SIGNING_KEY_PASS \
-  --out "${OUT_SIGNED}" \
+  --out "$temp/signed.apk" \
   "${OUT_ALIGNED}"
 
-apksigner verify --verbose "${OUT_SIGNED}"
+apksigner verify --verbose "$temp/signed.apk"
+mv -f -- "$temp/signed.apk" "$OUT_SIGNED"
 echo "==> APK pronto: ${OUT_SIGNED}"

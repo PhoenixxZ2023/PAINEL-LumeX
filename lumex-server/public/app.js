@@ -59,6 +59,9 @@
   let current = 'home';
   let rows = [];
   let dirty = false;
+  let loadedRevision = null;
+  let themeListRevision = null;
+  let saveInFlight = false;
   let appThemes = [];
   let activeThemeId = null;
   let editingThemeId = null;
@@ -92,11 +95,19 @@
       throw new Error('Sessão expirada');
     }
     if (!res.ok) {
-      let msg = res.statusText;
-      try { msg = (await res.json()).error || msg; } catch (_) {}
-      throw new Error(msg);
+      let body;
+      try { body = await res.json(); } catch (_) {}
+      const error = new Error(body?.error || res.statusText);
+      error.status = res.status;
+      error.revision = body?.revision;
+      throw error;
     }
     return res.json();
+  }
+
+  function revisionHeaders(revision) {
+    if (!revision) throw new Error('Use Atualizar para carregar a versão atual antes de alterar.');
+    return { 'Content-Type': 'application/json', 'If-Match': '"' + revision + '"' };
   }
 
   function esc(s) {
@@ -263,6 +274,8 @@
 
   async function load() {
     const loadToken = ++buildWatchToken;
+    loadedRevision = null;
+    themeListRevision = null;
     if (current === 'logs') return loadLogs();
     if (current === 'build') return loadBuild();
     $('#logs').parentElement.classList.add('hidden');
@@ -274,6 +287,7 @@
           const theme = await api(`/api/app-themes/${encodeURIComponent(editingThemeId)}`);
           if (loadToken !== buildWatchToken) return;
           editingThemeName = theme.name;
+          loadedRevision = theme.revision;
           rows = theme.appConfigs || [];
           dirty = false;
           render();
@@ -281,6 +295,7 @@
           const result = await api('/api/app-themes');
           if (loadToken !== buildWatchToken) return;
           appThemes = result.themes || [];
+          themeListRevision = result.revision;
           activeThemeId = result.activeId || null;
           rows = [];
           dirty = false;
@@ -294,14 +309,17 @@
         if (res[0].status === 'fulfilled') categories = res[0].value.data || [];
         if (res[1].status === 'fulfilled') cdns = res[1].value.data || [];
       }
-      const { data } = await api(`/api/${current}`);
+      const { data, revision } = await api(`/api/${current}`);
       if (loadToken !== buildWatchToken) return;
       rows = data;
+      loadedRevision = revision;
       dirty = false;
       render();
     } catch (e) {
       if (loadToken !== buildWatchToken) return;
       rows = [];
+      loadedRevision = e.revision || null;
+      themeListRevision = null;
       $('#editor').innerHTML = emptyState('Não foi possível carregar', e.message, false);
       $('#count').textContent = '';
       toast('Erro ao carregar: ' + e.message, 'err');
@@ -655,6 +673,7 @@
       const theme = await api(`/api/app-themes/${encodeURIComponent(id)}`);
       editingThemeId = id;
       editingThemeName = theme.name;
+      loadedRevision = theme.revision;
       rows = theme.appConfigs || [];
       dirty = false;
       updateAppThemeToolbar();
@@ -676,7 +695,7 @@
     const name = prompt('Nome do novo tema:', `Tema ${appThemes.length + 1}`);
     if (name === null || !name.trim()) return;
     try {
-      const theme = await api('/api/app-themes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), sourceId }) });
+      const theme = await api('/api/app-themes', { method: 'POST', headers: revisionHeaders(themeListRevision), body: JSON.stringify({ name: name.trim(), sourceId }) });
       await load();
       editingThemeId = theme.id;
       updateAppThemeToolbar();
@@ -687,8 +706,9 @@
 
   async function activateAppTheme(id) {
     try {
-      const result = await api(`/api/app-themes/${encodeURIComponent(id)}/activate`, { method: 'POST' });
+      const result = await api(`/api/app-themes/${encodeURIComponent(id)}/activate`, { method: 'POST', headers: revisionHeaders(themeListRevision) });
       appThemes = result.themes || [];
+      themeListRevision = result.revision;
       activeThemeId = result.activeId;
       render();
       toast('Tema ativado. O servidor entregará essa configuração ao APK na próxima atualização.', 'ok');
@@ -701,7 +721,7 @@
     const name = prompt('Nome do tema:', item.name);
     if (name === null || !name.trim() || name.trim() === item.name) return;
     try {
-      await api(`/api/app-themes/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }) });
+      await api(`/api/app-themes/${encodeURIComponent(id)}`, { method: 'PUT', headers: revisionHeaders(themeListRevision), body: JSON.stringify({ name: name.trim() }) });
       await load();
       toast('Nome do tema atualizado.', 'ok');
     } catch (e) { toast('Erro ao renomear tema: ' + e.message, 'err'); }
@@ -734,7 +754,7 @@
         const parsed = JSON.parse(contents);
         payload = Array.isArray(parsed) ? { name, appConfigs: parsed } : parsed;
       }
-      const theme = await api('/api/app-themes/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const theme = await api('/api/app-themes/import', { method: 'POST', headers: revisionHeaders(themeListRevision), body: JSON.stringify(payload) });
       await load();
       toast(`Tema “${theme.name}” importado.`, 'ok');
     } catch (e) { toast('Erro ao importar tema: ' + e.message, 'err'); }
@@ -978,27 +998,40 @@
   }
 
   async function save() {
-    if (current === 'home' || current === 'logs' || current === 'build') return false;
+    if (saveInFlight || current === 'home' || current === 'logs' || current === 'build') return false;
     const invalidJson = $$('#editor [data-kind="json"]').find((el) => el.dataset.invalid === '1');
     if (invalidJson) {
       invalidJson.focus();
       toast(`JSON inválido no campo "${invalidJson.dataset.key || 'JSON'}". Corrija antes de salvar.`, 'err');
       return false;
     }
+    const loadToken = buildWatchToken;
+    const sourceTheme = editingThemeId;
+    const sentRows = JSON.stringify(rows);
+    const sameView = () => loadToken === buildWatchToken && sourceTheme === editingThemeId;
+    saveInFlight = true;
     try {
       if (current === 'app_configs' && editingThemeId) {
-        await api(`/api/app-themes/${encodeURIComponent(editingThemeId)}`, {
+        const saved = await api(`/api/app-themes/${encodeURIComponent(editingThemeId)}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: revisionHeaders(loadedRevision),
           body: JSON.stringify({ appConfigs: rows }),
         });
-        dirty = false;
+        if (!sameView()) return false;
+        loadedRevision = saved.revision;
+        dirty = JSON.stringify(rows) !== sentRows;
         try {
           const list = await api('/api/app-themes');
+          if (!sameView()) return false;
           appThemes = list.themes || [];
+          themeListRevision = list.revision;
           activeThemeId = list.activeId || null;
         } catch (_) {}
         render();
+        if (dirty) {
+          toast('A versão enviada foi salva. As alterações feitas durante o envio continuam pendentes.', 'ok');
+          return false;
+        }
         toast(editingThemeId === activeThemeId ? 'Tema ativo salvo; o APK o receberá na próxima atualização.' : 'Tema salvo. Ative-o na galeria quando quiser entregá-lo ao APK.', 'ok');
         return true;
       }
@@ -1009,24 +1042,41 @@
       }
       const r = await api(`/api/${current}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: revisionHeaders(loadedRevision),
         body: JSON.stringify(body),
       });
-      dirty = false;
+      if (!sameView()) return false;
+      loadedRevision = r.revision;
+      dirty = JSON.stringify(rows) !== sentRows;
       if (current === 'categories') {
         categories = deepClone(rows);
       } else if (current === 'cdns') {
         cdns = deepClone(rows);
       } else if (current === 'configs') {
-        try { categories = (await api('/api/categories')).data || []; } catch (_) {}
+        try {
+          const next = await api('/api/categories');
+          if (!sameView()) return false;
+          categories = next.data || [];
+        } catch (_) {}
       }
+      if (!sameView()) return false;
+      dirty = JSON.stringify(rows) !== sentRows;
       render();
+      if (dirty) {
+        toast('A versão enviada foi salva. As alterações feitas durante o envio continuam pendentes.', 'ok');
+        return false;
+      }
       toast(`Salvo no servidor: ${r.count} itens. O app recebe na próxima atualização.`, 'ok');
       return true;
     } catch (e) {
-      toast('Erro ao salvar: ' + e.message, 'err');
+      if (!sameView()) return false;
+      if (e.status === 412) {
+        alert('Outra aba ou sessão salvou uma versão mais recente. Suas alterações continuam abertas nesta aba, mas não foram gravadas. Revise os dados antes de atualizar.');
+      } else {
+        toast('Erro ao salvar: ' + e.message, 'err');
+      }
       return false;
-    }
+    } finally { saveInFlight = false; }
   }
 
   async function add() {
@@ -1556,15 +1606,21 @@
   }
 
   async function importJson(file) {
+    const loadToken = buildWatchToken;
+    const revision = loadedRevision;
     try {
       const texto = await file.text();
+      if (loadToken !== buildWatchToken) return;
       let payload = JSON.parse(texto);
-      if (!Array.isArray(payload)) payload = payload.data || payload.configs || [];
+      if (!Array.isArray(payload)) payload = payload?.data ?? payload?.configs;
+      if (!Array.isArray(payload)) throw new Error('O arquivo não contém uma lista de conexões.');
+      if (!payload.length && !confirm('A lista está vazia. Confirma apagar todas as conexões?')) return;
       const r = await api('/api/configs/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: payload }),
+        headers: revisionHeaders(revision),
+        body: JSON.stringify({ data: payload, force: !payload.length }),
       });
+      if (loadToken !== buildWatchToken) return;
       toast(`Importado: ${r.count} conexões (formato ${r.formato}).`, 'ok');
       await load();
     } catch (e) {
@@ -1575,8 +1631,10 @@
   async function restore() {
     if (current === 'logs' || current === 'build') return;
     if (!confirm('Restaurar o backup (.bak) do arquivo atual?')) return;
+    const loadToken = buildWatchToken;
     try {
-      const r = await api(`/api/${current}/restore`, { method: 'POST' });
+      const r = await api(`/api/${current}/restore`, { method: 'POST', headers: revisionHeaders(loadedRevision) });
+      if (loadToken !== buildWatchToken) return;
       toast(`Restaurado: ${r.count} itens`, 'ok');
       load();
     } catch (e) {
@@ -1737,7 +1795,9 @@
       ev.target.value = '';
     });
     $('#add').addEventListener('click', add);
-    $('#reload').addEventListener('click', () => load());
+    $('#reload').addEventListener('click', () => {
+      if (!dirty || confirm('Descartar as alterações locais e carregar a versão do servidor?')) load();
+    });
     $('#restore').addEventListener('click', restore);
     $('#search').addEventListener('input', render);
     $('#changePass').addEventListener('click', openPasswordModal);
@@ -1776,7 +1836,9 @@
         else if (action === 'rename') renameAppTheme(id);
         else if (action === 'export') exportAppTheme(id);
         else if (action === 'delete' && confirm('Excluir este tema? Essa ação não pode ser desfeita.')) {
-          api(`/api/app-themes/${encodeURIComponent(id)}`, { method: 'DELETE' })
+          Promise.resolve().then(() => api(`/api/app-themes/${encodeURIComponent(id)}`, {
+            method: 'DELETE', headers: revisionHeaders(themeListRevision),
+          }))
             .then(() => load())
             .then(() => toast('Tema excluído.', 'ok'))
             .catch((e) => toast('Erro ao excluir tema: ' + e.message, 'err'));

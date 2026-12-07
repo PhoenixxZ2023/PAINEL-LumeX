@@ -11,6 +11,7 @@ const { describeReplyKey, verifyReplyKey } = require('./reply_keys');
 const { verifyGrpcReadiness } = require('./grpc_readiness');
 const schema = require('./schema');
 const { ThemeStore } = require('./themes');
+const { DataError, writeAtomic, snapshot, parse, requireRevision, encode, commit, isRowList, validateRows } = require('./json_store');
 const { ApkBuilder } = require('./apk_builder');
 const { LoginLimiter, RateLimiter, peerIp } = require('./limits');
 
@@ -47,38 +48,49 @@ const FILES = {
 for (const [key, target] of Object.entries(FILES)) {
   if (!fs.existsSync(target)) {
     const tpl = path.join(ROOT_DIR, 'templates', 'data', `${key}.json`);
-    if (fs.existsSync(tpl)) {
-      fs.copyFileSync(tpl, target);
-    } else {
-      fs.writeFileSync(target, '[]\n');
-    }
+    writeAtomic(target, fs.existsSync(tpl) ? fs.readFileSync(tpl, 'utf8') : '[]\n');
   }
+}
+
+function readResource(key) {
+  if (key === 'app_configs') return themeStore.activeResource();
+  const snap = snapshot(FILES[key]);
+  return { data: parse(snap, [], isRowList), revision: snap.revision };
 }
 
 function readJsonArray(key) {
-  const file = FILES[key];
-  if (!file || !fs.existsSync(file)) return [];
-  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return Array.isArray(raw) ? raw : [];
+  return readResource(key).data;
 }
 
-function writeJsonArray(key, data) {
+function writeJsonArray(key, data, revision) {
+  validateRows(key, data);
+  if (key === 'app_configs') return themeStore.updateActive(data, revision);
   const file = FILES[key];
-  if (!file) throw new Error('Recurso inválido.');
-  if (fs.existsSync(file)) {
-    fs.copyFileSync(file, `${file}.bak`);
-  }
-  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+  const snap = snapshot(file);
+  requireRevision(revision, snap.revision);
+  parse(snap, [], isRowList);
+  return commit(file, snap, data, true);
 }
 
-function restoreJsonArray(key) {
+function restoreJsonArray(key, revision) {
+  if (key === 'app_configs') return themeStore.restoreActive(revision);
   const file = FILES[key];
-  const bak = `${file}.bak`;
-  if (!file || !fs.existsSync(bak)) {
-    throw new Error('Nenhum arquivo de backup (.bak) disponível.');
-  }
-  fs.copyFileSync(bak, file);
-  return readJsonArray(key);
+  const current = snapshot(file);
+  requireRevision(revision, current.revision);
+  const backup = snapshot(file + '.bak');
+  if (backup.raw === null) throw new DataError(404, 'Nenhum arquivo de backup (.bak) disponível.');
+  const data = parse(backup, [], isRowList);
+  validateRows(key, data);
+  writeAtomic(file, encode(data));
+  return readResource(key);
+}
+
+function jsonDataError(res, error, defaultStatus = 500) {
+  if (!(error instanceof DataError) && defaultStatus === 500) console.error('[dados]', error.message);
+  const status = error instanceof DataError ? error.status : defaultStatus;
+  const body = { error: status >= 500 ? 'Não foi possível acessar os dados do painel.' : error.message };
+  if (error instanceof DataError && error.revision) body.revision = error.revision;
+  return res.status(status).json(body);
 }
 
 const themeStore = new ThemeStore({
@@ -487,16 +499,21 @@ app.get('/api/config-schema', (_req, res) => {
 });
 
 app.get('/api/configs/export', (req, res) => {
-  const formato = String(req.query.formato || 'app');
-  const list = readJsonArray('configs');
-  res.json(formato === 'api' ? list.map(toApiFormat) : list.map(normalizeConfigForApp));
+  try {
+    const formato = String(req.query.formato || 'app');
+    const list = readJsonArray('configs');
+    res.json(formato === 'api' ? list.map(toApiFormat) : list.map(normalizeConfigForApp));
+  } catch (e) { jsonDataError(res, e); }
 });
 
 app.post('/api/configs/import', (req, res) => {
   try {
     const raw = req.body && req.body.data;
-    if (!Array.isArray(raw)) throw new Error('O JSON importado precisa ser uma lista de conexões.');
-    const isApi = raw.some((item) => item && typeof item.server === 'object');
+    validateRows('configs', raw);
+    if (!raw.length && req.body.force !== true) {
+      throw new DataError(400, 'Confirme para apagar todos os itens.');
+    }
+    const isApi = raw.some(item => item.server && typeof item.server === 'object');
     const normalized = raw.map((item, idx) => ({
       ...item,
       id: item.id || Date.now() + idx,
@@ -504,69 +521,58 @@ app.post('/api/configs/import', (req, res) => {
       mode: item.mode || item.type || 'SSH_PROXY',
       type: item.type || item.mode || 'SSH_PROXY',
     }));
-    writeJsonArray('configs', normalized);
-    res.json({ ok: true, count: normalized.length, formato: isApi ? 'api' : 'app' });
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+    const revision = writeJsonArray('configs', normalized, req.get('If-Match'));
+    res.json({ ok: true, count: normalized.length, formato: isApi ? 'api' : 'app', revision });
+  } catch (e) { jsonDataError(res, e); }
 });
 
-// Temas do aplicativo
+// Temas do aplicativo: ações compartilham a revisão da galeria.
 app.get('/api/app-themes', (_req, res) => {
-  res.json(themeStore.list());
+  try { res.json(themeStore.list()); }
+  catch (e) { jsonDataError(res, e); }
 });
 
 app.post('/api/app-themes', (req, res) => {
   try {
-    const theme = themeStore.create(req.body || {});
+    const theme = themeStore.create(req.body || {}, req.get('If-Match'));
     res.json(theme);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+  } catch (e) { jsonDataError(res, e, 400); }
 });
 
 app.post('/api/app-themes/import', (req, res) => {
   try {
     const { name, appConfigs } = req.body || {};
-    if (!Array.isArray(appConfigs)) throw new Error('Arquivo de tema inválido (appConfigs ausente).');
-    const theme = themeStore.create({ name: name || 'Tema Importado', appConfigs });
+    validateRows('app_configs', appConfigs);
+    const theme = themeStore.create({ name: name || 'Tema Importado', appConfigs }, req.get('If-Match'));
     res.json(theme);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+  } catch (e) { jsonDataError(res, e, 400); }
 });
 
 app.get('/api/app-themes/:id', (req, res) => {
-  const theme = themeStore.get(req.params.id);
-  if (!theme) return res.status(404).json({ error: 'Tema não encontrado.' });
-  res.json(theme);
+  try {
+    const theme = themeStore.get(req.params.id);
+    if (!theme) return res.status(404).json({ error: 'Tema não encontrado.' });
+    res.json(theme);
+  } catch (e) { jsonDataError(res, e); }
 });
 
 app.put('/api/app-themes/:id', (req, res) => {
   try {
-    const theme = themeStore.update(req.params.id, req.body || {});
-    res.json(theme);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+    res.json(themeStore.update(req.params.id, req.body || {}, req.get('If-Match')));
+  } catch (e) { jsonDataError(res, e, 400); }
 });
 
 app.post('/api/app-themes/:id/activate', (req, res) => {
   try {
-    const result = themeStore.activate(req.params.id);
-    res.json(result);
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+    res.json(themeStore.activate(req.params.id, req.get('If-Match')));
+  } catch (e) { jsonDataError(res, e, 400); }
 });
 
 app.delete('/api/app-themes/:id', (req, res) => {
   try {
-    themeStore.remove(req.params.id);
-    res.json({ ok: true });
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+    const revision = themeStore.remove(req.params.id, req.get('If-Match'));
+    res.json({ ok: true, revision });
+  } catch (e) { jsonDataError(res, e, 400); }
 });
 
 // Build APK endpoints
@@ -638,31 +644,31 @@ app.get('/api/logs', (req, res) => {
 // CRUD genérico dos JSONs (configs, categories, cdns, texts, app_configs)
 app.get('/api/:resource', (req, res) => {
   const { resource } = req.params;
-  if (!FILES[resource]) return res.status(404).json({ error: 'Recurso desconhecido.' });
-  res.json({ data: readJsonArray(resource) });
+  if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
+  try { res.json(readResource(resource)); }
+  catch (e) { jsonDataError(res, e); }
 });
 
 app.put('/api/:resource', (req, res) => {
   const { resource } = req.params;
-  if (!FILES[resource]) return res.status(404).json({ error: 'Recurso desconhecido.' });
-  const { data, force } = req.body || {};
-  if (!Array.isArray(data)) return res.status(400).json({ error: 'Payload inválido (esperado array).' });
-  if (!data.length && !force) {
-    return res.status(400).json({ error: 'Confirme para apagar todos os itens.' });
-  }
-  writeJsonArray(resource, data);
-  res.json({ ok: true, count: data.length });
+  if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
+  try {
+    const { data, force } = req.body || {};
+    if (Array.isArray(data) && !data.length && force !== true) {
+      throw new DataError(400, 'Confirme para apagar todos os itens.');
+    }
+    const revision = writeJsonArray(resource, data, req.get('If-Match'));
+    res.json({ ok: true, count: data.length, revision });
+  } catch (e) { jsonDataError(res, e); }
 });
 
 app.post('/api/:resource/restore', (req, res) => {
   const { resource } = req.params;
-  if (!FILES[resource]) return res.status(404).json({ error: 'Recurso desconhecido.' });
+  if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
   try {
-    const data = restoreJsonArray(resource);
-    res.json({ ok: true, count: data.length });
-  } catch (e) {
-    res.status(400).json({ error: e.message });
-  }
+    const { data, revision } = restoreJsonArray(resource, req.get('If-Match'));
+    res.json({ ok: true, count: data.length, revision });
+  } catch (e) { jsonDataError(res, e); }
 });
 
 if (!auth.state().custom && !process.env.DT_PANEL_PASS) {
