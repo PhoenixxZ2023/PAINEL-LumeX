@@ -6,7 +6,7 @@ const COOKIE_NAME = 'dt_panel_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 class PanelAuth {
-  constructor({ dataDir, defaultUser = 'admin', defaultPass = 'admin1234' }) {
+  constructor({ dataDir, defaultUser = 'admin', defaultPass = '' }) {
     this.authFile = path.join(dataDir, '.panel_auth.json');
     this.defaultUser = defaultUser;
     this.defaultPass = defaultPass;
@@ -46,6 +46,7 @@ class PanelAuth {
       const b = Buffer.from(custom.hash, 'hex');
       return a.length === b.length && crypto.timingSafeEqual(a, b);
     }
+    if (!this.defaultPass) return false;
     const a = Buffer.from(String(password || ''));
     const b = Buffer.from(String(this.defaultPass || ''));
     return a.length === b.length && crypto.timingSafeEqual(a, b);

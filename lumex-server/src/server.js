@@ -1,11 +1,14 @@
 const fs = require('fs');
 const path = require('path');
+const { createPublicKey } = require('node:crypto');
 const express = require('express');
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 
 const { PanelAuth, COOKIE_NAME } = require('./panel_auth');
 const { sha256Hex, loadPrivateKey, signPayload } = require('./crypto');
+const { describeReplyKey, verifyReplyKey } = require('./reply_keys');
+const { verifyGrpcReadiness } = require('./grpc_readiness');
 const schema = require('./schema');
 const { ThemeStore } = require('./themes');
 const { ApkBuilder } = require('./apk_builder');
@@ -23,7 +26,8 @@ const PUBLIC_HOST = process.env.DT_PUBLIC_HOST || '0.0.0.0';
 const GRPC_PORT = Number(process.env.DT_GRPC_PORT || 8443);
 const PANEL_PORT = Number(process.env.DT_PANEL_PORT || 8080);
 // Endereço de escuta do painel. Use 127.0.0.1 quando houver Nginx (HTTPS) na frente.
-const PANEL_BIND = process.env.DT_PANEL_BIND || '0.0.0.0';
+const PANEL_BIND = process.env.DT_PANEL_BIND || '127.0.0.1';
+const PANEL_HTTPS_ONLY = process.env.DT_PANEL_HTTPS_ONLY === '1';
 const USE_TLS = String(process.env.DT_TLS || '1') !== '0';
 // Requisições gRPC por minuto por IP (0 desativa). Atenua varredura em massa das configurações.
 const GRPC_RATE_LIMIT = Number(process.env.DT_GRPC_RATE_LIMIT ?? 300);
@@ -94,7 +98,7 @@ const apkBuilder = new ApkBuilder({
 const auth = new PanelAuth({
   dataDir: DATA_DIR,
   defaultUser: process.env.DT_PANEL_USER || 'admin',
-  defaultPass: process.env.DT_PANEL_PASS || 'admin1234',
+  defaultPass: process.env.DT_PANEL_PASS || '',
 });
 
 // ============================================================================
@@ -122,11 +126,9 @@ const replyPrivateKey = loadPrivateKey(KEYS_DIR);
 
 function attachSignature(call, payloadStr) {
   const sig = signPayload(payloadStr, replyPrivateKey);
-  if (sig) {
-    const md = new grpc.Metadata();
-    md.set('x-reply-sig', sig);
-    call.sendMetadata(md);
-  }
+  const md = new grpc.Metadata();
+  md.set('x-reply-sig', sig);
+  call.sendMetadata(md);
 }
 
 function normalizeConfigForApp(c) {
@@ -188,7 +190,7 @@ function guardService(handlers) {
   return out;
 }
 
-function startGrpc() {
+async function startGrpc() {
   const server = new grpc.Server();
   const rawAddService = server.addService.bind(server);
   server.addService = (def, handlers) => rawAddService(def, guardService(handlers));
@@ -351,15 +353,23 @@ function startGrpc() {
     creds = grpc.ServerCredentials.createInsecure();
   }
 
-  server.bindAsync(`0.0.0.0:${GRPC_PORT}`, creds, (err, boundPort) => {
-    if (err) {
-      console.error('[gRPC] Falha ao iniciar:', err.message);
-      grpcServerState = { active: false, port: GRPC_PORT };
-      return;
-    }
-    grpcServerState = { active: true, port: boundPort };
-    console.log(`[gRPC] Escutando na porta ${boundPort} (${USE_TLS ? 'TLS' : 'h2c'})`);
-  });
+  try {
+    const expected = describeReplyKey(replyPrivateKey);
+    verifyReplyKey(path.join(CERTS_DIR, 'server_reply_key.json'), expected);
+    const port = await new Promise((resolve, reject) => {
+      server.bindAsync(`0.0.0.0:${GRPC_PORT}`, creds, (err, boundPort) =>
+        err ? reject(err) : resolve(boundPort));
+    });
+    await verifyGrpcReadiness({
+      port, tlsEnabled: USE_TLS, host: PUBLIC_HOST, certsDir: CERTS_DIR,
+      publicKey: createPublicKey(replyPrivateKey),
+    });
+    grpcServerState = { active: true, port };
+    console.log(`[gRPC] Escutando na porta ${port} (${USE_TLS ? 'TLS' : 'h2c'}); sincronização assinada verificada`);
+  } catch (err) {
+    server.forceShutdown();
+    throw err;
+  }
 }
 
 // ============================================================================
@@ -380,6 +390,15 @@ app.use((req, res, next) => {
   next();
 });
 
+// Só confirma prontidão depois que o próprio serviço verificou a sincronização.
+app.get('/readyz', (_req, res) => {
+  if (!grpcServerState.active) return res.sendStatus(503);
+  return res.set('X-LumeX-Ready', 'signed-grpc').status(204).end();
+});
+app.use((req, res, next) => {
+  if (PANEL_HTTPS_ONLY && !req.secure) return res.status(403).send('Acesse o Painel LumeX pelo endereço HTTPS.');
+  return next();
+});
 app.use(express.json({ limit: '10mb' }));
 app.use(auth.middleware(path.join(PUBLIC_DIR, 'login.html')));
 app.use(express.static(PUBLIC_DIR));
@@ -641,14 +660,18 @@ app.post('/api/:resource/restore', (req, res) => {
 });
 
 if (!auth.state().custom && !process.env.DT_PANEL_PASS) {
-  console.warn('[Painel] AVISO: usando a senha padrão. Defina DT_PANEL_PASS ou altere a senha no painel.');
+  console.warn('[Painel] Login desativado: configure uma senha pelo menu lumex, opção 11.');
 }
 const panelIsLoopback = PANEL_BIND === '127.0.0.1' || PANEL_BIND === '::1';
 if (!panelIsLoopback) {
   console.warn('[Painel] AVISO: painel acessível por HTTP sem criptografia. Use Nginx + SSL (menu 05) e DT_PANEL_BIND=127.0.0.1.');
 }
 
-startGrpc();
-app.listen(PANEL_PORT, PANEL_BIND, () => {
-  console.log(`[Painel] Escutando em http://${PANEL_BIND}:${PANEL_PORT}`);
+startGrpc().then(() => {
+  app.listen(PANEL_PORT, PANEL_BIND, () => {
+    console.log(`[Painel] Escutando em http://${PANEL_BIND}:${PANEL_PORT}`);
+  });
+}).catch(err => {
+  console.error('[LumeX] Falha na verificação inicial:', err.message);
+  process.exitCode = 1;
 });

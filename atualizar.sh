@@ -120,7 +120,11 @@ replace "$new" "$repo"
 if (( was_active )); then
   systemctl start "$unit"
   pid=$(systemctl show -p MainPID --value "$unit")
-  sleep 4
+  if [[ -f "$app/src/check_ready.js" ]]; then
+    timeout 16 node "$app/src/check_ready.js" "$pid"
+  else
+    sleep 4 # compatibilidade: revisão anterior ao teste de prontidão
+  fi
   systemctl is-active --quiet "$unit"
   [[ "$pid" != 0 && "$pid" == "$(systemctl show -p MainPID --value "$unit")" ]]
 fi
