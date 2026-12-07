@@ -60,10 +60,10 @@ Painel LumeX/
 ## Acesso administrativo e continuidade dos APKs
 
 - A sessão administrativa termina após **10 minutos sem interação**, mesmo com o painel ou uma compilação abertos. Consultas automáticas não renovam a sessão. O limite absoluto permanece em 12 horas desde o login. Um build em andamento no servidor não é cancelado pelo fim da sessão.
-- Para trocar o nome de login, use **lumex → 08 → 9**. A senha atual é mantida. Se o serviço estiver ativo, o menu o reinicia para invalidar sessões anteriores; evite executar a troca durante um build.
+- Para trocar o nome de login, use **lumex → 11 → 1**. A senha atual é mantida. Se o serviço estiver ativo, o menu o reinicia para invalidar sessões anteriores; evite executar a troca durante um build.
 
 - Em instalações novas, a porta interna do painel escuta apenas em `127.0.0.1`. Use **lumex → 08 → 3** para publicar o painel por HTTPS. A opção **08 → 8** confirma o acesso HTTPS antes de bloquear o painel administrativo por HTTP e mantém a configuração anterior se o teste falhar. A atualização não muda automaticamente o endereço de escuta de instalações existentes.
-- Não há senha embutida de fallback. Senhas já configuradas e senhas personalizadas são mantidas. Se uma instalação antiga não tiver senha, use **lumex → 11** pelo SSH para configurar uma.
+- Não há senha embutida de fallback. Senhas já configuradas e senhas personalizadas são mantidas. Se uma instalação antiga não tiver senha, use **lumex → 11 → 2** pelo SSH para configurar uma.
 - Preserve a chave privada de resposta, a CA e a keystore Android. Se o JSON público de resposta for perdido, reconstrua-o sem trocar a chave: o instalador reaproveita o PEM existente. Se houver material inconsistente ou estiver faltando a chave privada, restaure os arquivos do backup em vez de criar outro par.
 - O painel só abre após comprovar localmente que o gRPC entrega uma resposta assinada e que a assinatura confere. A opção **13** valida essa prontidão antes de confirmar a atualização. Isso não muda a autenticação dos perfis no gRPC.
 
@@ -80,7 +80,7 @@ No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e *
 * **`[05]` Adicionar Domínio / Subdomínio (Cloudflare):** atualiza `DT_PUBLIC_HOST`, regenera o certificado TLS do servidor gRPC com SAN (`DNS:seu-dominio`) mantendo a mesma CA raiz e configura Nginx + SSL Let's Encrypt opcionalmente.
 * **`[06]` / `[07]` Alterar Portas:** troca a porta padrão do Painel Web (`8080`) ou do servidor gRPC (`8443`), atualizando Nginx e UFW automaticamente.
 * **`[08]` / `[09]` / `[10]` Credenciais, Logs e Desinstalação:** exibe URL e usuário (a senha só aparece se ainda for a inicial), monitora `/var/log/lumex-server.log` em tempo real e permite desinstalação limpa.
-* **`[11]` Redefinir senha do painel:** gera uma nova senha aleatória e encerra todas as sessões (use se esqueceu a senha trocada no painel).
+* **`[11]` Credenciais do painel administrativo:** escolha **1** para alterar o usuário sem mudar a senha ou **2** para gerar uma nova senha e encerrar as sessões.
 * **`[14]` Configurar Build APK:** instala ou prepara apenas o compilador, sem reinstalar o painel.
 
 ---

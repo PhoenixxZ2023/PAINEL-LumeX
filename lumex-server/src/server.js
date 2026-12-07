@@ -666,7 +666,7 @@ app.post('/api/:resource/restore', (req, res) => {
 });
 
 if (!auth.state().custom && !process.env.DT_PANEL_PASS) {
-  console.warn('[Painel] Login desativado: configure uma senha pelo menu lumex, opção 11.');
+  console.warn('[Painel] Login desativado: configure uma senha pelo menu lumex, opção 11 → 2.');
 }
 const panelIsLoopback = PANEL_BIND === '127.0.0.1' || PANEL_BIND === '::1';
 if (!panelIsLoopback) {
