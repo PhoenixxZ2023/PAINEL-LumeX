@@ -1,4 +1,9 @@
 {
+  "5.0.14": {
+    "sha256": "dbcddfa2c3482bfb565db0300cf6d9c4a30e3815ab2f846d50256d4c35f5369e",
+    "label": "VPN 5.0.14 (notifica\u00e7\u00e3o e controles)",
+    "bytes": 79327616
+  },
   "5.0.12": {
     "sha256": "6b4ad97dbfae81d09c3eb949e0ef49947c12a3024cd311c3c3321798d2ec0f45",
     "label": "VPN 5.0.12 (foco nos campos)",
