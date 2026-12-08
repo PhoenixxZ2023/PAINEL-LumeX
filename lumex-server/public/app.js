@@ -402,8 +402,11 @@
               <button class="btn primary" id="generateApk" type="button" ${canBuild ? '' : 'disabled'}>Gerar APK agora</button>
               <a class="btn primary hidden" id="downloadBuildApk" href="#">Baixar APK gerado</a>
             </div>
-            <p class="build-hint" id="buildProgress">${esc(buildHint)}</p>
-            <pre id="buildLog" class="build-log">Aguardando compilação.</pre>
+            <p class="build-hint" id="buildProgress" role="status">${esc(buildHint)}</p>
+            <details id="buildDetails" class="build-details hidden">
+              <summary>Detalhes da compilação</summary>
+              <pre id="buildLog" class="build-log"></pre>
+            </details>
           </article>
 
           <article class="card build-card">
@@ -469,13 +472,23 @@
 
       const buildButton = $('#generateApk');
       const progress = $('#buildProgress');
+      const details = $('#buildDetails');
       const log = $('#buildLog');
       const download = $('#downloadBuildApk');
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const isWatcherAlive = () => token === buildWatchToken && current === 'build';
 
+      let previousStatus;
+
       const showJob = (job) => {
         if (!isWatcherAlive()) return;
+        details.classList.remove('hidden');
+        if (job.status !== previousStatus) {
+          if (job.status === 'running' && !previousStatus) details.open = true;
+          if (job.status === 'done') details.open = false;
+          if (job.status === 'failed' && previousStatus) details.open = true;
+          previousStatus = job.status;
+        }
         if (progress) {
           const labels = { running: 'Compilando APK…', done: 'Build concluído.', failed: 'A compilação falhou.' };
           progress.textContent = labels[job.status] || 'Preparando compilação…';
@@ -521,11 +534,16 @@
         }
       };
 
+      download.addEventListener('click', () => { details.open = false; });
+
       if (buildButton && canBuild) {
         buildButton.addEventListener('click', async () => {
           buildButton.disabled = true;
           buildButton.textContent = 'Iniciando…';
           if (progress) progress.textContent = `Solicitando compilação para ${host}:${port}…`;
+          previousStatus = 'starting';
+          details.classList.remove('hidden');
+          details.open = true;
           if (log) log.textContent = 'Iniciando build_apk.sh…';
           if (download) download.classList.add('hidden');
           try {
@@ -538,6 +556,7 @@
           } catch (e) {
             if (!isWatcherAlive()) return;
             if (progress) progress.textContent = `Falha ao iniciar/acompanhar o build: ${e.message}`;
+            details.open = true;
             if (log) log.textContent = e.message;
             toast('Erro no build: ' + e.message, 'err');
             buildButton.disabled = false;
