@@ -26,6 +26,7 @@ async function renderBuild(info) {
     '#logs': { parentElement: { classList: { add() {} } } },
     '#count': {},
     '#generateApk': button,
+    '#downloadBuildApk': { addEventListener() {} },
   };
   const hostSafe = value => String(value).replace(/[&<>"']/g, '_');
   await vm.runInNewContext(panel.slice(start, end) + '\nloadBuild()', {
@@ -62,6 +63,7 @@ test('Build APK uses server readiness and registers generation when ready', asyn
     requirements: { compiler: true, baseApk: true, signing: true, validHost: true },
   });
   assert.match(html, /pronto para gerar/);
+  assert.match(html, /<details id="buildDetails" class="build-details hidden">/);
   assert.doesNotMatch(html, /id="generateApk" type="button" disabled/);
   assert.equal(typeof clickHandler, 'function');
 });
