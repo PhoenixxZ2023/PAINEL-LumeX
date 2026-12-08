@@ -273,3 +273,17 @@ verifica assinatura, identificação do pacote, arquivos embutidos e
 resposta gRPC assinada sobre TLS. Para exercitar a base experimental,
 informe também `LUMEX_TEST_APK_507_SDK36` com o caminho correspondente.
 Se o diretório temporário padrão estiver cheio, use `TMPDIR` com espaço livre.
+
+## Perfil SSH HCR 2.0
+
+A partir da base Android LumeX 5.0.22, selecione **SSH HCR 2.0** ao
+adicionar uma conexão. Use o host e a porta do serviço HCR 2.0 do
+VPS Manager (não a porta SSH de destino). Em **Transporte HCR 2.0**,
+selecione `plain` para HCR sem TLS externo ou `tls` para HCR com
+certificado confiável para o host informado. O modo `auto` do servidor
+aceita ambos; no painel, escolha qual o aplicativo deve usar.
+
+Informe o fingerprint SHA256 da chave do OpenSSH de destino. Digite
+usuário e senha SSH apenas no app. Não há payload HTTP nesse modo.
+Os perfis HCR 2.0 são omitidos da sincronização assinada para clientes
+que não anunciam suporte. Os demais protocolos continuam disponíveis.

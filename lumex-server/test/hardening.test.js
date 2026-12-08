@@ -120,3 +120,51 @@ test('servidor não sobe com o JSON público divergente', { timeout: 6000 }, asy
   assert.notEqual(code, 0);
   assert.match(logs(), /não corresponde à chave privada/);
 });
+
+test('perfil HCR 2.0 aparece apenas para clientes que o anunciam, nas duas respostas assinadas', { timeout: 10000 }, async t => {
+  const grpc = require('@grpc/grpc-js');
+  const loader = require('@grpc/proto-loader');
+  const { createPublicKey, verify } = require('node:crypto');
+  const f = fixture(t);
+  ensureReplyKey(f.keys, f.certs);
+  const publicKey = createPublicKey(fs.readFileSync(f.privateFile));
+  const grpcPort = await freePort();
+  const panelPort = await freePort();
+  fs.writeFileSync(path.join(f.data, 'configs.json'), JSON.stringify([
+    { id: 'legacy', name: 'SSH direto', mode: 'SSH_DIRECT', status: 'ACTIVE' },
+    { id: 'hcr', name: 'HCR', mode: 'SSH_HCR2', status: 'ACTIVE', hcr_transport: 'plain', auth: { username: 'fixture', password: 'not-for-sync' } },
+    { id: 'off', name: 'HCR inativo', type: 'SSH_HCR2', status: 'INACTIVE' },
+  ]));
+  launch(t, f, panelPort, { DT_GRPC_PORT: String(grpcPort) });
+  const def = loader.loadSync(path.join(__dirname, '../protos/config.proto'));
+  const { ConfigService } = grpc.loadPackageDefinition(def).com.app.config;
+  const client = new ConfigService('127.0.0.1:' + grpcPort, grpc.credentials.createInsecure());
+  t.after(() => client.close());
+  await new Promise((resolve, reject) =>
+    client.waitForReady(new Date(Date.now() + 4000), error => error ? reject(error) : resolve()));
+  function get(method, capability) {
+    return new Promise((resolve, reject) => {
+      const md = new grpc.Metadata();
+      if (capability) md.set('x-lumex-capabilities', capability);
+      let sig;
+      const call = client[method]({}, md, { deadline: Date.now() + 2000 }, (error, reply) => {
+        if (error) { reject(error); return; }
+        try {
+          const data = Buffer.from(reply.data);
+          assert.ok(sig, 'missing signature');
+          assert.ok(verify('sha256', data, publicKey, Buffer.from(sig, 'base64')), 'invalid signature');
+          assert.ok(!data.includes('not-for-sync'));
+          const parsed = JSON.parse(data);
+          resolve((parsed.profiles || parsed).map(x => x.id));
+        } catch (err) { reject(err); }
+      });
+      call.on('metadata', headers => { [sig] = headers.get('x-reply-sig'); });
+    });
+  }
+  for (const method of ['GetConfig', 'GetMobileBundle']) {
+    assert.deepEqual(await get(method), ['legacy']);
+    assert.deepEqual(await get(method, 'ssh-hcr20'), ['legacy']);
+    assert.deepEqual(await get(method, 'other, ssh-hcr2'), ['legacy', 'hcr']);
+  }
+  assert.equal(require('../src/schema').modes.SSH_HCR2.label, 'SSH HCR 2.0');
+});

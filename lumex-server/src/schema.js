@@ -130,6 +130,20 @@ const MODES = {
 };
 
 const SSH_KEY = { k: 'ssh_fingerprint', l: 'Fingerprint SHA256 da chave do servidor SSH', t: 'text', h: 'SHA256:...' };
+MODES.SSH_HCR2 = {
+  label: 'SSH HCR 2.0',
+  hint: 'Use o host e a porta do VPS Manager HCR 2.0 e configure o fingerprint SSH. A opção plain não usa TLS externo. APKs antigos não recebem este perfil.',
+  groups: [
+    ['Identificação', COMMON_BASE],
+    ['Servidor HCR 2.0', [
+      { ...SERVER_FIELDS[0], l: 'Host / IP do HCR 2.0' },
+      { ...SERVER_FIELDS[1], l: 'Porta do HCR 2.0', h: '8880' },
+      { k: 'hcr_transport', l: 'Transporte HCR 2.0', t: 'select', opts: ['plain', 'tls'] },
+    ]],
+    ['Chave do servidor SSH', [SSH_KEY]],
+    ['Rede e aparência', EXTRA_FIELDS],
+  ],
+};
 const btunModes = [
   ['SSH_BHTTP', 'SSH BHTTP', 'Use a porta do serviço BHTTP que encaminha para o SSH.'],
   ['SSH_XHTTP', 'SSH XHTTP', 'Informe o Host HTTP do perfil, o proxy TLS e o SNI do certificado.'],
