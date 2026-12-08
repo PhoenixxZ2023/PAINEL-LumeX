@@ -1,4 +1,9 @@
 {
+  "5.0.25": {
+    "sha256": "d571867cd88250c32340a2db4540a0ffc47933606f4a7d43bab82a9706eda2db",
+    "label": "VPN 5.0.25 (Conexao HCR no Android)",
+    "bytes": 79545412
+  },
   "5.0.24": {
     "sha256": "ea998d16241e09151db4244fb1924917201fd701f45e09233629546baf098765",
     "label": "VPN 5.0.24 (10 textos do painel)",
