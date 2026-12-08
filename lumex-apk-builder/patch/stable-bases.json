@@ -1,4 +1,9 @@
 {
+  "5.0.16": {
+    "sha256": "9f8b6c3b16b04ece524a486269ba5a2f7788d72319f302b91524ce93726a1c1f",
+    "label": "VPN 5.0.16 (restaura os servidores ao reabrir)",
+    "bytes": 79343372
+  },
   "5.0.15": {
     "sha256": "d5dede30ee85d3f83157a359019fca374e45072ec8a08f652590a18efad09066",
     "label": "VPN 5.0.15 (desconex\u00e3o, notifica\u00e7\u00f5es e credenciais)",
