@@ -20,7 +20,7 @@
     categories: 'Organize as conexões em grupos visíveis no app.',
     cdns: 'Cadastre os domínios/CDNs usados como endpoints.',
     app_configs: 'Crie temas, edite a interface e escolha qual será entregue ao aplicativo.',
-    texts: 'Importe ou edite os textos compatíveis com o app LumeX 5.0.23 ou posterior.',
+    texts: 'Importe ou edite os textos compatíveis com o LumeX. Para usar os dez rótulos, atualize para a versão 5.0.24 ou posterior.',
     logs: 'Acompanhe o log do servidor gRPC em tempo real.',
     build: 'Gere o APK nesta VPS e baixe o arquivo pronto.',
   };

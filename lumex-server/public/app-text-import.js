@@ -7,6 +7,11 @@
     LBL_RECORD: 'Registros',
     LBL_USERNAME: 'Usuário',
     LBL_PASSWORD: 'Senha',
+    LBL_STATE_CONNECTED: 'Conectado',
+    LBL_STATE_DISCONNECTED: 'Desconectado',
+    LBL_STATE_CONNECTING: 'Conectando',
+    LBL_SERVERS: 'Servidores',
+    LBL_REFRESH: 'Atualizar',
   });
 
   const trim = s => s.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');

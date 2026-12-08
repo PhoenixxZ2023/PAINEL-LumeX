@@ -56,6 +56,8 @@ async function port(){
         {label:'LBL_BTN_START',text:'INICIAR'},
         {label:'LBL_BTN_STOP',text:'PARAR'},
         {label:'LBL_RECORD',text:'REGISTRO'},
+        {label:'LBL_STATE_CONNECTED',text:'Conexão ativa'},
+        {label:'LBL_SERVERS',text:'Locais'},
         {label:'LBL_USERNAME',text:'<b>Invalid</b>'},
         {label:'UNSUPPORTED',text:'descartar'},
       ])),
@@ -63,15 +65,17 @@ async function port(){
     await importFile();
     await page.waitForFunction(()=>document.querySelector('#importFile').value==='');
     assert.match(preview,/Desconectar: PARAR/);
+    assert.match(preview,/Conectado: Conexão ativa/);
     assert.equal(await page.getByText('LBL_BTN_STOP',{exact:true}).count(),0);
     page.once('dialog',dialog=>dialog.accept());
     await importFile();
     await page.getByText('LBL_BTN_STOP',{exact:true}).waitFor();
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data,'texts.json'),'utf8')),[old]);
     await page.locator('#save').click();
-    for(let i=0;i<50&&JSON.parse(fs.readFileSync(path.join(data,'texts.json'),'utf8')).length!==3;i++)await delay(40);
+    for(let i=0;i<50&&JSON.parse(fs.readFileSync(path.join(data,'texts.json'),'utf8')).length!==5;i++)await delay(40);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data,'texts.json'),'utf8')),[old,
-      {label:'LBL_BTN_STOP',text:'PARAR'},{label:'LBL_RECORD',text:'REGISTRO'}]);
+      {label:'LBL_BTN_STOP',text:'PARAR'},{label:'LBL_RECORD',text:'REGISTRO'},
+      {label:'LBL_STATE_CONNECTED',text:'Conexão ativa'},{label:'LBL_SERVERS',text:'Locais'}]);
     assert.deepEqual(errors,[]);
     if(process.env.LUMEX_TEST_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_TEST_SCREENSHOT});
     console.log('Painel: logo LX, prévia, cancelar, salvar e preservar textos passaram no Chromium.');
