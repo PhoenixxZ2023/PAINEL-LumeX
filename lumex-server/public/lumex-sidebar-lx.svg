@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42">
+  <defs>
+    <linearGradient id="tile" x2="100%" y2="100%"><stop stop-color="#19263d"/><stop offset="1" stop-color="#0f192b"/></linearGradient>
+    <linearGradient id="red" x2="0" y2="100%"><stop stop-color="#ff776d"/><stop offset=".4" stop-color="#f94446"/><stop offset="1" stop-color="#d22031"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="100%"><stop stop-color="#fff197"/><stop offset=".46" stop-color="#ffd358"/><stop offset="1" stop-color="#ffb42d"/></linearGradient>
+    <path id="l" d="M6 9.5h5v17.75h7v5H6z"/>
+    <path id="x" d="M19.5 9.5h6l4 6.85 4-6.85h6l-7.05 11.1L40 32.25h-6l-4.5-7.45-4.5 7.45h-6l7.5-11.65z"/>
+  </defs>
+  <rect x=".5" y=".5" width="41" height="41" rx="7" fill="url(#tile)" stroke="#263651"/>
+  <g transform="scale(.96 1)">
+    <g transform="translate(1.15 2.2)" fill="#070b15"><use href="#l"/><use href="#x"/></g>
+    <g transform="translate(.65 1.55)"><use href="#l" fill="#8d1427"/><use href="#x" fill="#a85a09"/></g>
+    <use href="#l" fill="url(#red)"/><use href="#x" fill="url(#gold)"/>
+    <path d="M6.4 31V9.9h4.15M20.25 9.9h5l4.25 7.1 4.25-7.1h4.7" fill="none" stroke="#fff" stroke-width=".65" stroke-linecap="round" opacity=".32"/>
+  </g>
+</svg>

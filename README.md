@@ -287,3 +287,16 @@ Informe o fingerprint SHA256 da chave do OpenSSH de destino. Digite
 usuário e senha SSH apenas no app. Não há payload HTTP nesse modo.
 Os perfis HCR 2.0 são omitidos da sincronização assinada para clientes
 que não anunciam suporte. Os demais protocolos continuam disponíveis.
+
+## Textos do aplicativo
+
+Abra **Aplicativo → Textos → Importar JSON**. O painel mostra os novos
+textos antes de adicioná-los. Ele não substitui chaves existentes;
+para editar uma personalização, altere a linha existente e salve.
+A importação aceita os rótulos `LBL_BTN_START`, `LBL_BTN_STOP`,
+`LBL_RECORD`, `LBL_USERNAME` e `LBL_PASSWORD`, em uma lista de
+objetos com as propriedades `label` e `text`. Use texto simples
+de até 80 caracteres, sem HTML ou parâmetros. Cliques em **Salvar**
+publicam as alterações; elas são aplicadas depois de **Atualizar**
+no LumeX 5.0.23 ou posterior. Sem personalização, o APK continua
+usando os textos originais.

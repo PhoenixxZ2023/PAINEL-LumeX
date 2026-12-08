@@ -20,7 +20,7 @@
     categories: 'Organize as conexões em grupos visíveis no app.',
     cdns: 'Cadastre os domínios/CDNs usados como endpoints.',
     app_configs: 'Crie temas, edite a interface e escolha qual será entregue ao aplicativo.',
-    texts: 'Edite os textos exibidos na interface do app.',
+    texts: 'Importe ou edite os textos compatíveis com o app LumeX 5.0.23 ou posterior.',
     logs: 'Acompanhe o log do servidor gRPC em tempo real.',
     build: 'Gere o APK nesta VPS e baixe o arquivo pronto.',
   };
@@ -1605,6 +1605,28 @@
     }
   }
 
+  async function importAppTexts(file) {
+    const loadToken = buildWatchToken;
+    if (!loadedRevision || saveInFlight) return toast('Aguarde o carregamento dos textos.', 'err');
+    try {
+      if (file.size > 256 * 1024) throw new Error('O JSON de textos deve ter até 256 KB.');
+      const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+      if (current !== 'texts' || buildWatchToken !== loadToken || saveInFlight) return;
+      const { labels, prepare } = window.LumeXTextImport;
+      const { additions, skipped, preserved } = prepare(parsed, rows);
+      const summary = `${skipped} item(ns) incompatível(is) ignorado(s); ${preserved} já existente(s) ou repetido(s) preservado(s).`;
+      if (!additions.length) return toast('Nenhum texto novo. ' + summary, 'ok');
+      const preview = additions.map(({ label, text }) => `${labels[label]}: ${text}`).join('\n');
+      if (!confirm(`Prévia dos novos textos:\n\n${preview}\n\n${summary}\n\nAdicionar à lista? As mudanças só serão aplicadas ao salvar.`)) return;
+      rows = [...rows, ...additions];
+      dirty = true;
+      render();
+      toast(`${additions.length} texto(s) adicionado(s). Clique em Salvar para aplicar.`, 'ok');
+    } catch (e) {
+      toast('Erro ao importar textos: ' + e.message, 'err');
+    }
+  }
+
   async function importJson(file) {
     const loadToken = buildWatchToken;
     const revision = loadedRevision;
@@ -1716,7 +1738,8 @@
     const isThemes = file === 'app_configs';
     const isThemeList = isThemes && !editingThemeId;
     $('#export').classList.toggle('hidden', !(isConfigs || isThemes));
-    $('#import').classList.toggle('hidden', !(isConfigs || isThemeList));
+    $('#import').classList.toggle('hidden', !(isConfigs || isThemeList || file === 'texts'));
+    $('#import').textContent = file === 'texts' ? 'Importar JSON' : 'Importar';
     $('#add').classList.toggle('hidden', isReadonly || (isThemes && !isThemeList));
     $('#add').textContent = isThemeList ? '+ Criar tema' : '+ Novo';
     $('#save').classList.toggle('hidden', isReadonly || isThemeList);
@@ -1791,7 +1814,11 @@
     });
     $('#importFile').addEventListener('change', (ev) => {
       const f = ev.target.files && ev.target.files[0];
-      if (f) current === 'app_configs' ? importAppTheme(f) : importJson(f);
+      if (f) {
+        if (current === 'texts') importAppTexts(f);
+        else if (current === 'app_configs') importAppTheme(f);
+        else if (current === 'configs') importJson(f);
+      }
       ev.target.value = '';
     });
     $('#add').addEventListener('click', add);

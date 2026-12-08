@@ -1,4 +1,9 @@
 {
+  "5.0.23": {
+    "sha256": "36c2d63e2bdcdcf4cd00b0fff4bd4d770cf794595156fdc3767d856d8d919c8b",
+    "label": "VPN 5.0.23 (Textos do painel)",
+    "bytes": 79543952
+  },
   "5.0.22": {
     "sha256": "b20b16a0e56670f41c912e7c63fda317f5c8480b6b6724c7bd8907409c142eec",
     "label": "VPN 5.0.22 (SSH HCR 2.0)",
