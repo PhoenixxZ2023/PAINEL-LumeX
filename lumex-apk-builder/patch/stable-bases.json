@@ -1,4 +1,9 @@
 {
+  "5.0.18": {
+    "sha256": "9d6fb2484560750f62eace8cddca8da3ebbc2ff4c2d2bfc55a0faf787d4b3653",
+    "label": "VPN 5.0.18 (login lembrado ap\u00f3s conex\u00e3o bem-sucedida)",
+    "bytes": 79349604
+  },
   "5.0.17": {
     "sha256": "9f5315d04f3f032f62445c707e0d80e23197f245da69275d96819b7991c18228",
     "label": "VPN 5.0.17 (login local e cron\u00f4metro nos dois cart\u00f5es)",

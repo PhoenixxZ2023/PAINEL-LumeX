@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.18 com gravação após conexão', env: 'LUMEX_TEST_APK_518', name: 'LumeX-VPN-5.0.18.apk',
+    build: /Preparando LumeX VPN 5\.0\.18/, version: '5.0.18', optimizedLauncher: true,
+  },
+  {
     title: 'base estável 5.0.17 com login local e cronômetro', env: 'LUMEX_TEST_APK_517', name: 'LumeX-VPN-5.0.17.apk',
     build: /Preparando LumeX VPN 5\.0\.17/, version: '5.0.17', optimizedLauncher: true,
   },
