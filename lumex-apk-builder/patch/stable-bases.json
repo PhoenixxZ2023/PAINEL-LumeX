@@ -1,4 +1,9 @@
 {
+  "5.0.17": {
+    "sha256": "9f5315d04f3f032f62445c707e0d80e23197f245da69275d96819b7991c18228",
+    "label": "VPN 5.0.17 (login local e cron\u00f4metro nos dois cart\u00f5es)",
+    "bytes": 79348704
+  },
   "5.0.16": {
     "sha256": "9f8b6c3b16b04ece524a486269ba5a2f7788d72319f302b91524ce93726a1c1f",
     "label": "VPN 5.0.16 (restaura os servidores ao reabrir)",
