@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.20 com os dois motores SSH', env: 'LUMEX_TEST_APK_520', name: 'LumeX-VPN-5.0.20.apk',
+    build: /Preparando LumeX VPN 5\.0\.20/, version: '5.0.20', optimizedLauncher: true, dualEngines: true,
+  },
+  {
     title: 'base estável 5.0.19 com registros de conexão e UDPGW', env: 'LUMEX_TEST_APK_519', name: 'LumeX-VPN-5.0.19.apk',
     build: /Preparando LumeX VPN 5\.0\.19/, version: '5.0.19', optimizedLauncher: true,
   },
@@ -220,6 +224,17 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     const manifest = run('aapt', 'dump', 'xmltree', apk, 'AndroidManifest.xml');
     assert.ok(manifest.split('\n').some(line => line.includes('android:icon(') && line.endsWith('=@' + iconId)));
     assert.ok(!badging.includes('application-debuggable'));
+  }
+  if (variant.dualEngines) {
+    run('python3', '-c', `
+import sys
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
+    for abi in ('arm64-v8a', 'armeabi-v7a'):
+        for name in ('libtun2socks.so', 'libhev-socks5-tunnel.so'):
+            lib = f'lib/{abi}/{name}'
+            assert signed.read(lib) == original.read(lib), lib
+`, base, apk);
   }
   const extracted = JSON.parse(run('python3', '-c', `
 import json, sys
