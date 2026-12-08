@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.23 com textos do painel', env: 'LUMEX_TEST_APK_523', name: 'LumeX-VPN-5.0.23.apk',
+    build: /Preparando LumeX VPN 5\.0\.23/, version: '5.0.23', optimizedLauncher: true, dualEngines: true,
+  },
+  {
     title: 'base estável 5.0.22 com SSH HCR 2.0', env: 'LUMEX_TEST_APK_522', name: 'LumeX-VPN-5.0.22.apk',
     build: /Preparando LumeX VPN 5\.0\.22/, version: '5.0.22', optimizedLauncher: true, dualEngines: true,
   },
@@ -148,6 +152,8 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   const base = path.resolve(process.env[variant.env]);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const { appRoot, builderDir, certsDir, keysDir, dataDir, signKey, ca, reply, installedBase } = fixture(root, base, variant.name);
+  const sampleTexts = [{ label: 'LBL_BTN_START', text: 'Iniciar teste' }];
+  if (variant.version === '5.0.23') fs.writeFileSync(path.join(dataDir, 'texts.json'), JSON.stringify(sampleTexts));
   if (!variant.pin) {
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
@@ -279,6 +285,7 @@ with ZipFile(sys.argv[1]) as z:
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
+  if (variant.version === '5.0.23') assert.deepEqual(JSON.parse(bundle.data).texts, sampleTexts);
   if (variant.version === '5.0.12' && process.env.LUMEX_TEST_APK_508) {
     // Retire a base recente numa VPS de teste e gere um APK diferente na mesma sessão.
     // O primeiro link deve continuar entregando exatamente seu arquivo original.
