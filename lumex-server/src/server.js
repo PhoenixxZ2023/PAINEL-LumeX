@@ -143,8 +143,23 @@ function attachSignature(call, payloadStr) {
   call.sendMetadata(md);
 }
 
+function mobileProfiles(call) {
+  const supportsHcr2 = call.metadata.get('x-lumex-capabilities')
+    .some(value => typeof value === 'string' && value.split(',').some(cap => cap.trim() === 'ssh-hcr2'));
+  return readJsonArray('configs').filter(c => {
+    if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
+    const mode = String(c.mode || c.type || '').trim().toUpperCase();
+    return mode !== 'SSH_HCR2' || supportsHcr2;
+  }).map(normalizeConfigForApp);
+}
+
 function normalizeConfigForApp(c) {
   const out = { ...c };
+  if (String(out.mode || out.type || '').trim().toUpperCase() === 'SSH_HCR2') {
+    // HCR accounts are entered on the device; do not publish stale credentials
+    // when an existing non-HCR profile is converted by an admin.
+    for (const key of ['auth', 'username', 'password']) delete out[key];
+  }
   if (out.category && typeof out.category === 'object') {
     out.category_id = out.category.id;
   }
@@ -175,6 +190,7 @@ function toApiFormat(c) {
     udp_port: Number(c.udp_port || 7300),
     config_v2ray: c.config_v2ray || '',
     config_openvpn: c.config_openvpn || '',
+    ...(c.hcr_transport ? { hcr_transport: c.hcr_transport } : {}),
     ...(c.ssh_fingerprint ? { ssh_fingerprint: c.ssh_fingerprint } : {}),
     icon: c.icon || '',
   };
@@ -211,7 +227,7 @@ async function startGrpc() {
     GetMobileBundle(call, callback) {
       try {
         const data = JSON.stringify({
-          profiles: readJsonArray('configs').filter(c => (c.status || 'ACTIVE') === 'ACTIVE').map(normalizeConfigForApp),
+          profiles: mobileProfiles(call),
           theme: themeStore.getActiveConfigs(),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           endpoints: readJsonArray('cdns'),
@@ -225,9 +241,7 @@ async function startGrpc() {
     },
     GetConfig(call, callback) {
       try {
-        const list = readJsonArray('configs')
-          .filter((c) => (c.status || 'ACTIVE') === 'ACTIVE')
-          .map(normalizeConfigForApp);
+        const list = mobileProfiles(call);
         const payload = JSON.stringify(list);
         attachSignature(call, payload);
         callback(null, { data: payload });

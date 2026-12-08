@@ -1,4 +1,9 @@
 {
+  "5.0.22": {
+    "sha256": "b20b16a0e56670f41c912e7c63fda317f5c8480b6b6724c7bd8907409c142eec",
+    "label": "VPN 5.0.22 (SSH HCR 2.0)",
+    "bytes": 79542316
+  },
   "5.0.21": {
     "sha256": "6094e3ec09dd95238be9ce5d2e6d8ff4065e34a17b8c15b95467803721a3f176",
     "label": "VPN 5.0.21 (DNS por TCP no t\u00fanel SSH)",
