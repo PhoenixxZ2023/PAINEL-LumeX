@@ -1,4 +1,9 @@
 {
+  "5.0.20": {
+    "sha256": "d485aa6d7ed539c6f6e7025465494da472a73abcc016907bc0f92af57bd94a4f",
+    "label": "VPN 5.0.20 (seletor tun2socks BTUN / tun5socks HEV)",
+    "bytes": 79529048
+  },
   "5.0.19": {
     "sha256": "08ef5a6f855fe83ed8dca281e5551bbabcaa1dbc24369c22d53c932a02dc3730",
     "label": "VPN 5.0.19 (registros detalhados e UDPGW)",
