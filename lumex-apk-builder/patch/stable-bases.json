@@ -1,4 +1,9 @@
 {
+  "5.0.19": {
+    "sha256": "08ef5a6f855fe83ed8dca281e5551bbabcaa1dbc24369c22d53c932a02dc3730",
+    "label": "VPN 5.0.19 (registros detalhados e UDPGW)",
+    "bytes": 79358040
+  },
   "5.0.18": {
     "sha256": "9d6fb2484560750f62eace8cddca8da3ebbc2ff4c2d2bfc55a0faf787d4b3653",
     "label": "VPN 5.0.18 (login lembrado ap\u00f3s conex\u00e3o bem-sucedida)",
