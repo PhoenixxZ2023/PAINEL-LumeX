@@ -293,10 +293,13 @@ que não anunciam suporte. Os demais protocolos continuam disponíveis.
 Abra **Aplicativo → Textos → Importar JSON**. O painel mostra os novos
 textos antes de adicioná-los. Ele não substitui chaves existentes;
 para editar uma personalização, altere a linha existente e salve.
-A importação aceita os rótulos `LBL_BTN_START`, `LBL_BTN_STOP`,
-`LBL_RECORD`, `LBL_USERNAME` e `LBL_PASSWORD`, em uma lista de
-objetos com as propriedades `label` e `text`. Use texto simples
+A importação aceita `LBL_BTN_START`, `LBL_BTN_STOP`, `LBL_RECORD`,
+`LBL_USERNAME` e `LBL_PASSWORD` no LumeX 5.0.23 ou posterior.
+O LumeX 5.0.24 também aplica `LBL_STATE_CONNECTED`,
+`LBL_STATE_DISCONNECTED`, `LBL_STATE_CONNECTING`, `LBL_SERVERS`
+e `LBL_REFRESH`. O JSON deve conter uma lista de objetos com
+as propriedades `label` e `text`. Use texto simples
 de até 80 caracteres, sem HTML ou parâmetros. Cliques em **Salvar**
 publicam as alterações; elas são aplicadas depois de **Atualizar**
-no LumeX 5.0.23 ou posterior. Sem personalização, o APK continua
+no LumeX. Sem personalização, o APK continua
 usando os textos originais.

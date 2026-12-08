@@ -1,4 +1,9 @@
 {
+  "5.0.24": {
+    "sha256": "ea998d16241e09151db4244fb1924917201fd701f45e09233629546baf098765",
+    "label": "VPN 5.0.24 (10 textos do painel)",
+    "bytes": 79544764
+  },
   "5.0.23": {
     "sha256": "36c2d63e2bdcdcf4cd00b0fff4bd4d770cf794595156fdc3767d856d8d919c8b",
     "label": "VPN 5.0.23 (Textos do painel)",
