@@ -1,4 +1,9 @@
 {
+  "5.0.21": {
+    "sha256": "6094e3ec09dd95238be9ce5d2e6d8ff4065e34a17b8c15b95467803721a3f176",
+    "label": "VPN 5.0.21 (DNS por TCP no t\u00fanel SSH)",
+    "bytes": 79535536
+  },
   "5.0.20": {
     "sha256": "d485aa6d7ed539c6f6e7025465494da472a73abcc016907bc0f92af57bd94a4f",
     "label": "VPN 5.0.20 (seletor tun2socks BTUN / tun5socks HEV)",

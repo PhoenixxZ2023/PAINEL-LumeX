@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base estável 5.0.21 com DNS por TCP no SSH', env: 'LUMEX_TEST_APK_521', name: 'LumeX-VPN-5.0.21.apk',
+    build: /Preparando LumeX VPN 5\.0\.21/, version: '5.0.21', optimizedLauncher: true, dualEngines: true,
+  },
+  {
     title: 'base estável 5.0.20 com os dois motores SSH', env: 'LUMEX_TEST_APK_520', name: 'LumeX-VPN-5.0.20.apk',
     build: /Preparando LumeX VPN 5\.0\.20/, version: '5.0.20', optimizedLauncher: true, dualEngines: true,
   },
