@@ -1,4 +1,9 @@
 {
+  "5.0.31": {
+    "sha256": "523e9b4fde0e53280e353baa814c82e3569007a66461d38c1244dfb2de5fe7c3",
+    "label": "VPN 5.0.31 (Usuário entre perfis)",
+    "bytes": 76236056
+  },
   "5.0.30": {
     "sha256": "e866ac780c6cc26e0738f342779507c1dd6e621e27d5342b990449557aa2fee0",
     "label": "VPN 5.0.30 (Rótulos LXTUNNEL)",
