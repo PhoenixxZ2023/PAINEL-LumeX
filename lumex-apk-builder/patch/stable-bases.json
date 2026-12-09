@@ -1,4 +1,9 @@
 {
+  "5.0.33": {
+    "sha256": "db1c617ab237d482778596e9d67e5207ec9a9ffb3936e58e31ed7c6597d404e9",
+    "label": "VPN 5.0.33 (SSH BHTTP v2)",
+    "bytes": 76258956
+  },
   "5.0.32": {
     "sha256": "4929cc518cc49e614227f45e208918c0899354e7beac21e166f9ad192c6bea67",
     "label": "VPN 5.0.32 (Login compartilhado opcional)",

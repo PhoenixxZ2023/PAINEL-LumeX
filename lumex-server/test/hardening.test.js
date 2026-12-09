@@ -121,7 +121,7 @@ test('servidor não sobe com o JSON público divergente', { timeout: 6000 }, asy
   assert.match(logs(), /não corresponde à chave privada/);
 });
 
-test('perfil HCR 2.0 aparece apenas para clientes que o anunciam, nas duas respostas assinadas', { timeout: 10000 }, async t => {
+test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, nas duas respostas assinadas', { timeout: 10000 }, async t => {
   const grpc = require('@grpc/grpc-js');
   const loader = require('@grpc/proto-loader');
   const { createPublicKey, verify } = require('node:crypto');
@@ -133,6 +133,9 @@ test('perfil HCR 2.0 aparece apenas para clientes que o anunciam, nas duas respo
   fs.writeFileSync(path.join(f.data, 'configs.json'), JSON.stringify([
     { id: 'legacy', name: 'SSH direto', mode: 'SSH_DIRECT', status: 'ACTIVE' },
     { id: 'hcr', name: 'HCR', mode: 'SSH_HCR2', status: 'ACTIVE', hcr_transport: 'plain', auth: { username: 'fixture', password: 'not-for-sync' } },
+    { id: 'bhttp1', name: 'BHTTP', mode: 'SSH_BHTTP', status: 'ACTIVE' },
+    { id: 'bhttp2', name: 'BHTTP v2', mode: 'SSH_BHTTP2', status: 'ACTIVE', username: 'fixture', password: 'not-for-sync' },
+    { id: 'off2', name: 'BHTTP v2 inativo', type: 'SSH_BHTTP2', status: 'INACTIVE' },
     { id: 'off', name: 'HCR inativo', type: 'SSH_HCR2', status: 'INACTIVE' },
   ]));
   launch(t, f, panelPort, { DT_GRPC_PORT: String(grpcPort) });
@@ -162,9 +165,12 @@ test('perfil HCR 2.0 aparece apenas para clientes que o anunciam, nas duas respo
     });
   }
   for (const method of ['GetConfig', 'GetMobileBundle']) {
-    assert.deepEqual(await get(method), ['legacy']);
-    assert.deepEqual(await get(method, 'ssh-hcr20'), ['legacy']);
-    assert.deepEqual(await get(method, 'other, ssh-hcr2'), ['legacy', 'hcr']);
+    assert.deepEqual(await get(method), ['legacy', 'bhttp1']);
+    assert.deepEqual(await get(method, 'ssh-hcr20, ssh-bhttp20'), ['legacy', 'bhttp1']);
+    assert.deepEqual(await get(method, 'other, ssh-hcr2'), ['legacy', 'hcr', 'bhttp1']);
+    assert.deepEqual(await get(method, 'ssh-bhttp2'), ['legacy', 'bhttp1', 'bhttp2']);
+    assert.deepEqual(await get(method, 'ssh-hcr2, ssh-bhttp2'), ['legacy', 'hcr', 'bhttp1', 'bhttp2']);
   }
   assert.equal(require('../src/schema').modes.SSH_HCR2.label, 'SSH HCR 2.0');
+  assert.equal(require('../src/schema').modes.SSH_BHTTP2.label, 'SSH BHTTP v2');
 });

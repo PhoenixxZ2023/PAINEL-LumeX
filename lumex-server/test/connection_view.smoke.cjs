@@ -87,6 +87,10 @@ async function port(){
     for (const transport of ['TCP', 'BHTTP', 'XHTTP']) {
       assert(await page.getByRole('option', {name: 'LXTUNNEL · ' + transport, exact: true}).isVisible());
     }
+    assert(await page.locator('#modeOptions').getByRole('option',{name:'SSH BHTTP',exact:true}).isVisible());
+    await page.locator('#modeOptions').getByRole('option',{name:'SSH BHTTP v2',exact:true}).click();
+    assert(await page.getByText('Servidor BHTTP v2',{exact:true}).isVisible());
+    assert(await page.getByText('Fingerprint SHA256 da chave do servidor SSH',{exact:true}).isVisible());
     await page.locator('#mClose').click();
 
     const search=page.getByPlaceholder('Pesquisar por nome');

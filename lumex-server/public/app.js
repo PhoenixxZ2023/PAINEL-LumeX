@@ -941,7 +941,7 @@
     const via = connEndpoint(proxy.host || row.proxy_host || (Array.isArray(row.proxy) ? row.proxy[0] : typeof row.proxy === 'string' ? row.proxy : ''), proxy.port ?? row.proxy_port);
     const explicit = String(proxy.protocol || row.proxy_protocol || row.network || '').toUpperCase();
     const transport = ['TCP', 'UDP', 'HTTP', 'HTTPS', 'WS', 'WSS', 'TLS', 'XHTTP', 'BHTTP', 'GRPC'].includes(explicit) ? explicit
-      : mode.includes('XHTTP') ? 'XHTTP' : mode.includes('BHTTP') ? 'BHTTP' : mode === 'SSH_HCR2' ? (row.hcr_transport === 'tls' ? 'HCR 2.0 · TLS' : 'HCR 2.0 · plain') : '';
+      : mode.includes('XHTTP') ? 'XHTTP' : mode === 'SSH_BHTTP2' ? 'BHTTP v2' : mode.includes('BHTTP') ? 'BHTTP' : mode === 'SSH_HCR2' ? (row.hcr_transport === 'tls' ? 'HCR 2.0 · TLS' : 'HCR 2.0 · plain') : '';
     const details = [];
     if (addr) details.push(['Servidor', addr, 'server']);
     if (via || transport) details.push([via ? 'Proxy' : 'Transporte', [via, transport].filter(Boolean).join(' · '), 'proxy']);
