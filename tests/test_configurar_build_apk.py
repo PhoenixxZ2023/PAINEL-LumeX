@@ -22,7 +22,7 @@ class BuildSetupTest(unittest.TestCase):
         self.env_file = self.root / "etc/lumex-apk-build.env"
         self.build = self.root / "var/lib/lumex/apk-build/lumex-apk-builder"
         self.key = self.root / "var/lib/lumex/secure/lumex-signing.jks"
-        self.source = self.root / "root/mod/dtunnel-mod/apk/LumeX-VPN-5.0.7.apk"
+        self.source = self.root / "root/instalacao-anterior/apk/LumeX-VPN-5.0.7.apk"
         self.source.parent.mkdir(parents=True)
         self.source.write_bytes(b"base desta VPS")
         for path in ("etc", "run", "opt/lumex-server/src", "bin"):
