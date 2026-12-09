@@ -6,7 +6,7 @@
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
   <script src="/appearance.js?v=1"></script>
-  <link rel="stylesheet" href="/style.css?v=connections-view">
+  <link rel="stylesheet" href="/style.css?v=categories-overview">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
@@ -95,6 +95,20 @@
 
       <main class="content">
         <div class="toolbar">
+          <div class="category-overview-title"><h2>Categorias</h2></div>
+          <div class="category-overview-summary" aria-label="Resumo das categorias">
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span id="categoryTotal"></span></span>
+            <span><svg class="category-active-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.3 2.3 4.7-4.6"/></svg><span id="categoryActive"></span></span>
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9.5 9.5 5 5m0-5-5 5"/></svg><span id="categoryInactive"></span></span>
+          </div>
+          <label class="fld category-status-filter">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z"/></svg>
+            <select id="categoryStatus" aria-label="Filtrar categorias por status">
+              <option value="">Todos os status</option>
+              <option value="active">Ativas</option>
+              <option value="inactive">Desativadas</option>
+            </select>
+          </label>
           <div class="connection-toolbar-title"><h2>Configurações</h2></div>
           <div class="connection-toolbar-summary" aria-label="Resumo das conexões">
             <span><i aria-hidden="true">▤</i><span id="connTotal"></span></span>
@@ -132,6 +146,13 @@
                 <button class="btn ghost" type="button" data-conn-tool="export">Exportar JSON</button>
               </div>
             </details>
+            <details id="categoryActions" class="connection-actions-menu">
+              <summary class="btn ghost">Ações <span aria-hidden="true">⌄</span></summary>
+              <div>
+                <button class="btn ghost" type="button" data-conn-tool="reload">Atualizar</button>
+                <button class="btn ghost" type="button" data-conn-tool="restore">Restaurar backup</button>
+              </div>
+            </details>
             <button class="btn success" id="save" type="button">Salvar</button>
           </div>
           <input type="file" id="importFile" class="hidden" accept=".json,application/json">
@@ -140,6 +161,10 @@
         <details id="connectionGuide" class="connection-guide hidden">
           <summary><span><strong>Guia rápido de configurações</strong><small>Organize e publique suas conexões.</small></span></summary>
           <p>Use <strong>Adicionar</strong> para escolher um protocolo e configurar uma conexão. Use as setas para organizar os itens dentro da categoria. Depois de alterar a ordem, o status ou excluir um item, clique em <strong>Salvar</strong> para aplicar no app.</p>
+        </details>
+        <details id="categoryGuide" class="connection-guide category-guide hidden">
+          <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1Zm0 0v14"/></svg><span><strong>Guia rápido de categorias</strong><small>Organize as conexões que aparecem no app.</small></span></summary>
+          <p>Use <strong>Nova categoria</strong> para definir nome, cor e ordem. Vincule as conexões pela aba <strong>Conexões</strong>. Para reordenar a lista, limpe a busca e selecione <strong>Todos os status</strong>.</p>
         </details>
         <div id="editor"></div>
         <div class="logs hidden">
@@ -200,7 +225,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=connections-view"></script>
+  <script src="/app.js?v=categories-overview"></script>
 </body>
 </html>
 

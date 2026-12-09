@@ -54,6 +54,21 @@ async function port(){
     const first=page.getByRole('article',{name:'Original',exact:true});
     await first.waitFor();
     assert.equal(await cards.count(),1);
+    assert.equal(await page.locator('#categoryTotal').textContent(),'1 categoria');
+    assert.equal(await page.locator('#categoryActive').textContent(),'1 ativa');
+    assert.equal(await page.locator('#categoryInactive').textContent(),'0 desativadas');
+    assert(await page.getByRole('heading',{name:/Lista de categorias/}).isVisible());
+    const guide=page.locator('#categoryGuide');
+    await guide.locator('summary').click();
+    assert(await guide.getByText(/Vincule as conexões/).isVisible());
+    await guide.locator('summary').click();
+    const filter=page.getByRole('combobox',{name:'Filtrar categorias por status'});
+    await filter.selectOption('inactive');
+    assert.equal(await cards.count(),0);
+    assert(await page.getByText('Nada encontrado',{exact:true}).isVisible());
+    assert.equal(await page.locator('#categoryTotal').textContent(),'1 categoria');
+    await filter.selectOption('active');
+    assert.equal(await cards.count(),1);
     assert(await first.getByText('#145EA7CC',{exact:true}).isVisible());
     assert.equal(await page.locator('#save').isVisible(),false);
     const fresh=()=>JSON.parse(fs.readFileSync(path.join(data,'categories.json'),'utf8'));
@@ -95,6 +110,7 @@ async function port(){
     assert.equal(await hex.getAttribute('aria-invalid'),'true');
     assert.deepEqual(fresh(),[old]);
     await hex.fill('#EB11FF80');
+    await dlg.getByRole('combobox',{name:'Status'}).selectOption('INACTIVE');
     assert.equal(await dlg.getByRole('slider',{name:'Opacidade'}).inputValue(),'128');
     if(process.env.LUMEX_TEST_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_TEST_SCREENSHOT});
 
@@ -117,6 +133,18 @@ async function port(){
     await premium.waitFor();
     if(process.env.LUMEX_TEST_LIST_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_TEST_LIST_SCREENSHOT});
     assert.equal(fresh().length,2);
+    assert.equal(await filter.inputValue(),'');
+    assert.equal(await page.locator('#categoryActive').textContent(),'1 ativa');
+    assert.equal(await page.locator('#categoryInactive').textContent(),'1 desativada');
+    await filter.selectOption('inactive');
+    assert.equal(await cards.count(),1);
+    assert(await premium.isVisible());
+    await filter.selectOption('');
+    await page.getByPlaceholder('Pesquisar categorias').fill('Original');
+    assert.equal(await cards.count(),1);
+    await page.getByPlaceholder('Pesquisar categorias').clear();
+    assert.equal(await cards.count(),2);
+    if(process.env.LUMEX_OVERVIEW_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_OVERVIEW_SCREENSHOT,fullPage:true,animations:'disabled'});
     assert(await premium.getByText('#EB11FF80',{exact:true}).isVisible());
     assert.equal(fresh()[1].color,'#EB11FF80');
     assert.equal(fresh()[1].sorter,2);
@@ -166,7 +194,8 @@ async function port(){
     assert.deepEqual(fresh().map(r=>r.name),['Atualizada por outra sessão']);
     await page.keyboard.press('Escape');
     await dlg.waitFor({state:'hidden'});
-    await page.locator('#reload').click();
+    await page.locator('#categoryActions summary').click();
+    await page.getByRole('button',{name:'Atualizar',exact:true}).click();
     await page.getByRole('article',{name:'Atualizada por outra sessão',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Categorias: janela, cancelar, salvar, paleta, edição, ordem, seleção e exclusão verificadas em '+width+' px.');
