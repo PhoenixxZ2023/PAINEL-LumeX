@@ -144,20 +144,22 @@ function attachSignature(call, payloadStr) {
 }
 
 function mobileProfiles(call) {
-  const supportsHcr2 = call.metadata.get('x-lumex-capabilities')
-    .some(value => typeof value === 'string' && value.split(',').some(cap => cap.trim() === 'ssh-hcr2'));
+  const capabilities = new Set(call.metadata.get('x-lumex-capabilities')
+    .filter(value => typeof value === 'string').flatMap(value => value.split(',').map(cap => cap.trim())));
   return readJsonArray('configs').filter(c => {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
-    return mode !== 'SSH_HCR2' || supportsHcr2;
+    if (mode === 'SSH_HCR2') return capabilities.has('ssh-hcr2');
+    if (mode === 'SSH_BHTTP2') return capabilities.has('ssh-bhttp2');
+    return true;
   }).map(normalizeConfigForApp);
 }
 
 function normalizeConfigForApp(c) {
   const out = { ...c };
-  if (String(out.mode || out.type || '').trim().toUpperCase() === 'SSH_HCR2') {
-    // HCR accounts are entered on the device; do not publish stale credentials
-    // when an existing non-HCR profile is converted by an admin.
+  if (['SSH_HCR2', 'SSH_BHTTP2'].includes(String(out.mode || out.type || '').trim().toUpperCase())) {
+    // These accounts are entered on the device; do not publish stale credentials
+    // when an existing profile is converted by an admin.
     for (const key of ['auth', 'username', 'password']) delete out[key];
   }
   if (out.category && typeof out.category === 'object') {

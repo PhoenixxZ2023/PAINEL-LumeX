@@ -144,6 +144,19 @@ MODES.SSH_HCR2 = {
     ['Rede e aparência', EXTRA_FIELDS],
   ],
 };
+MODES.SSH_BHTTP2 = {
+  label: 'SSH BHTTP v2',
+  hint: 'Use um serviço BTUN com BHTTP v2 nativo. SuperFlash 2.4.1/BHP1 permanece em SSH BHTTP. Preencha a porta do serviço e o fingerprint SSH. APKs antigos não recebem este perfil.',
+  groups: [
+    ['Identificação', COMMON_BASE],
+    ['Servidor BHTTP v2', [
+      { ...SERVER_FIELDS[0], l: 'Host / IP do BHTTP v2' },
+      { ...SERVER_FIELDS[1], l: 'Porta do BHTTP v2', h: '7080' },
+    ]],
+    ['Chave do servidor SSH', [SSH_KEY]],
+    ['Rede e aparência', EXTRA_FIELDS],
+  ],
+};
 const btunModes = [
   ['SSH_BHTTP', 'SSH BHTTP', 'Use a porta do serviço BHTTP que encaminha para o SSH.'],
   ['SSH_XHTTP', 'SSH XHTTP', 'Informe o Host HTTP do perfil, o proxy TLS e o SNI do certificado.'],
