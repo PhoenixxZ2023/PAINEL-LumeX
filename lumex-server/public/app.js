@@ -154,18 +154,11 @@
 
   function categoryOf(c) {
     const raw = c && c.category;
-    const id = (c && c.category_id) ?? (raw && typeof raw === 'object' ? raw.id : undefined);
+    const id = (c && c.category_id) ?? (raw && typeof raw === 'object' ? raw.id : typeof raw === 'number' ? raw : undefined);
     const found = categories.find((x) => String(x.id) === String(id));
-    const name = (raw && typeof raw === 'object' ? raw.name : raw) || (found && found.name) || '';
-    const color = (raw && typeof raw === 'object' && raw.color) || (found && found.color) || '#5b8cff';
+    const name = found?.name || (raw && typeof raw === 'object' ? raw.name : typeof raw === 'string' ? raw : '') || '';
+    const color = found?.color || (raw && typeof raw === 'object' && raw.color) || '#5b8cff';
     return { id, name, color };
-  }
-
-  function initials(name) {
-    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-    const a = (parts[0] || '?').charAt(0);
-    const b = parts.length > 1 ? parts[1].charAt(0) : '';
-    return (a + b).toUpperCase();
   }
 
   function endpointValue(entry) {
@@ -180,33 +173,9 @@
     return raw.includes(':') ? raw : `${raw}:443`;
   }
 
-  function configSummary(c) {
-    const out = [];
-    const srv = c.server && typeof c.server === 'object' ? c.server : {};
-    const host = srv.host || c.servers || c.host || (typeof c.server === 'string' ? c.server : '');
-    const port = srv.port || c.port || '';
-    if (host) out.push(port ? `${host}:${port}` : String(host));
-
-    const proxy = c.proxy && typeof c.proxy === 'object' && !Array.isArray(c.proxy) ? c.proxy : {};
-    const proxyHost = proxy.host || c.proxy_host || (Array.isArray(c.proxy) ? String(c.proxy[0] || '').split(':')[0] : '');
-    const proxyPort = proxy.port || c.proxy_port || '';
-    if (proxyHost) out.push(`proxy ${proxyPort ? `${proxyHost}:${proxyPort}` : proxyHost}`);
-
-    const dns = c.dns_server && typeof c.dns_server === 'object' ? c.dns_server : {};
-    const dns1 = dns.dns1 || c.dns1 || (Array.isArray(c.dns) ? c.dns[0] : '');
-    if (dns1) out.push(`DNS ${dns1}`);
-
-    const tls = c.tls_version || c.tls;
-    if (tls) out.push(tls);
-
-    const endpoints = Array.isArray(c.udp_servers) ? c.udp_servers.length : 0;
-    if (endpoints) out.push(`${endpoints} endpoint${endpoints > 1 ? 's' : ''}`);
-
-    return out;
-  }
-
   function filtered() {
     const q = $('#search').value.trim().toLowerCase();
+    if (current === 'configs') return rows.filter((row) => connectionMatches(row, q));
     if (!q) return rows;
     return rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
   }
@@ -313,6 +282,7 @@
       const { data, revision } = await api(`/api/${current}`);
       if (loadToken !== buildWatchToken) return;
       rows = data;
+      if (current === 'configs') connectionSelection.clear();
       if (current === 'categories') categorySelection.clear();
       loadedRevision = revision;
       dirty = false;
@@ -916,46 +886,183 @@
     if (!previewOnly) setTimeout(() => source.focus(), 30);
   }
 
-  function renderConfigs() {
-    const list = filtered();
-    updateCount();
-    if (!rows.length) {
-      $('#editor').innerHTML = emptyState('Nenhuma conexão', 'Crie a primeira conexão para o aplicativo receber na próxima atualização.');
-      return;
-    }
-    if (!list.length) {
-      $('#editor').innerHTML = emptyState('Nada encontrado', 'Ajuste o filtro para ver as conexões.', false);
-      return;
-    }
+  const connectionSelection = new Set();
+  const connActive = (row) => (row.status || 'ACTIVE') === 'ACTIVE';
+  const connMode = (row) => String(row.mode || row.type || '');
+  const connGroup = (row) => {
+    const cat = categoryOf(row);
+    return String(cat.id != null && String(cat.id) !== '0' ? cat.id : cat.name || '__sem_categoria__');
+  };
+  const connOrder = (row) => Number(row.sorter ?? row.order) || 1;
 
-    $('#editor').innerHTML = list
-      .map((row) => {
-        const idx = rows.indexOf(row);
-        const name = row.name || '(sem nome)';
-        const mode = row.mode || row.type || '';
-        const cat = categoryOf(row);
-        const status = row.status || 'ACTIVE';
-        const summary = configSummary(row);
-        return `<article class="card conn" data-idx="${idx}">
-          <div class="conn-avatar" style="--cat:${esc(cat.color)}">${esc(initials(name))}</div>
-          <div class="conn-main">
-            <div class="conn-title">
-              <h3>${esc(name)}</h3>
-              <span class="badge mode">${esc(modeLabel(mode))}</span>
-              ${status !== 'ACTIVE' ? `<span class="badge ${status === 'DELETED' ? 'deleted' : 'inactive'}">${esc(status)}</span>` : ''}
-            </div>
-            <div class="chips">
-              ${cat.name ? `<span class="chip"><i class="cat-dot" style="--cat:${esc(cat.color)}"></i>${esc(cat.name)}</span>` : ''}
-              ${summary.map((item) => `<span class="chip"><code>${esc(item)}</code></span>`).join('')}
-            </div>
+  function syncConnectionFilters() {
+    const fill = (id, values, label) => {
+      const el = $(id), previous = el.value;
+      el.replaceChildren(new Option(label, ''), ...Array.from(values, ([key, name]) => new Option(name, key)));
+      el.value = values.has(previous) ? previous : '';
+    };
+    const groups = new Map(categories.map((cat) => [String(cat.id), String(cat.name || cat.id)]));
+    for (const row of rows) {
+      const key = connGroup(row);
+      if (!groups.has(key)) groups.set(key, categoryOf(row).name || 'Sem categoria');
+    }
+    fill('#connCategory', groups, 'Todas as categorias');
+    fill('#connMode', new Map(rows.map(connMode).filter(Boolean).map((mode) => [mode, modeLabel(mode)])), 'Todos os protocolos');
+  }
+
+  function connectionMatches(row, query) {
+    const status = $('#connStatus').value, mode = $('#connMode').value, group = $('#connCategory').value;
+    return String(row.name || '').toLowerCase().includes(query)
+      && (!status || (status === 'active') === connActive(row))
+      && (!mode || mode === connMode(row))
+      && (!group || group === connGroup(row));
+  }
+
+  function connEndpoint(host, port) {
+    // Profiles may contain credentials inside URI-formatted values. Only render hosts.
+    const text = String(host ?? '').trim();
+    if (!/^(?:[\w.-]+|\[[a-f\d:]+\]|[a-f\d:]+)(?::\d+)?$/i.test(text)) return '';
+    const ipv6 = !text.startsWith('[') && (text.match(/:/g) || []).length > 1;
+    const embeddedPort = /^\[.+\]:\d+$/.test(text) || /^[\w.-]+:\d+$/.test(text);
+    const authority = ipv6 ? '[' + text + ']' : text;
+    return port && !embeddedPort && /^\d+$/.test(String(port)) ? authority + ':' + port : authority;
+  }
+
+  function connectionDetails(row) {
+    const mode = connMode(row);
+    const srv = row.server && typeof row.server === 'object' ? row.server : {};
+    const proxy = row.proxy && typeof row.proxy === 'object' && !Array.isArray(row.proxy) ? row.proxy : {};
+    const addr = connEndpoint(srv.host || row.server_host || row.host || row.servers || (typeof row.server === 'string' ? row.server : ''), srv.port ?? row.server_port ?? row.port);
+    const via = connEndpoint(proxy.host || row.proxy_host || (Array.isArray(row.proxy) ? row.proxy[0] : typeof row.proxy === 'string' ? row.proxy : ''), proxy.port ?? row.proxy_port);
+    const explicit = String(proxy.protocol || row.proxy_protocol || row.network || '').toUpperCase();
+    const transport = ['TCP', 'UDP', 'HTTP', 'HTTPS', 'WS', 'WSS', 'TLS', 'XHTTP', 'BHTTP', 'GRPC'].includes(explicit) ? explicit
+      : mode.includes('XHTTP') ? 'XHTTP' : mode.includes('BHTTP') ? 'BHTTP' : mode === 'SSH_HCR2' ? (row.hcr_transport === 'tls' ? 'HCR 2.0 · TLS' : 'HCR 2.0 · plain') : '';
+    const details = [];
+    if (addr) details.push(['Servidor', addr, 'server']);
+    if (via || transport) details.push([via ? 'Proxy' : 'Transporte', [via, transport].filter(Boolean).join(' · '), 'proxy']);
+    return details;
+  }
+
+  const connIcon = (kind) => {
+    const paths = {
+      server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+      proxy: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a12 12 0 0 1 0 16 12 12 0 0 1 0-16z"/>',
+      phone: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 17.5h2"/>',
+      copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>',
+    };
+    return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[kind]}</svg>`;
+  };
+
+  function connDetailsHtml(row) {
+    const fields = connectionDetails(row);
+    return fields.length ? `<dl class="connection-facts">${fields.map(([name, value, icon]) =>
+      `<div><i>${connIcon(icon)}</i><dt>${name}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '';
+  }
+
+  function renderConfigs() {
+    syncConnectionFilters();
+    const visible = filtered().slice().sort((a, b) => connOrder(a) - connOrder(b));
+    const peers = new Map();
+    for (const row of rows.slice().sort((a, b) => connOrder(a) - connOrder(b))) {
+      const key = connGroup(row);
+      if (!peers.has(key)) peers.set(key, []);
+      peers.get(key).push(row);
+    }
+    updateCount();
+    const active = visible.filter(connActive).length;
+    $('#connTotal').textContent = rows.length + (rows.length === 1 ? ' configuração' : ' configurações');
+    $('#connActive').textContent = active + (active === 1 ? ' ativa na lista' : ' ativas na lista');
+    const inactive = visible.length - active;
+    $('#connInactive').textContent = inactive + (inactive === 1 ? ' desativada na lista' : ' desativadas na lista');
+    $('#connCats').textContent = categories.length + (categories.length === 1 ? ' categoria' : ' categorias');
+    const filters = ['#connStatus', '#connCategory', '#connMode'].filter((id) => $(id).value).length;
+    $('#connFilterCount').textContent = filters || '';
+    const count = visible.filter((row) => connectionSelection.has(row)).length;
+    const root = $('#editor');
+    root.innerHTML = `<section class="connection-list-frame" aria-label="Lista de configurações">
+      <h2>Lista de configurações <span class="chip">${visible.length}</span></h2>
+      ${!visible.length ? (rows.length
+        ? emptyState('Nada encontrado', 'Ajuste a pesquisa ou os filtros.', false)
+        : emptyState('Nenhuma conexão', 'Adicione a primeira configuração para entregá-la ao aplicativo.')) : `
+        <div class="category-toolbar">
+          <label><input type="checkbox" data-conn-select-all ${count === visible.length ? 'checked' : ''}>
+            <span>Selecionar tudo <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
+          <div class="category-bulk" ${count ? '' : 'hidden'}>
+            <small>${count} ${count === 1 ? 'selecionada' : 'selecionadas'}</small>
+            <button class="btn ghost" type="button" data-conn-action="activate">Ativar</button>
+            <button class="btn ghost" type="button" data-conn-action="deactivate">Desativar</button>
           </div>
-          <div class="conn-actions">
-            <button class="icon-btn" data-edit="${idx}" type="button" title="Editar conexão">${ICON_EDIT}</button>
-            <button class="icon-btn danger" data-del="${idx}" type="button" title="Excluir conexão">${ICON_TRASH}</button>
-          </div>
-        </article>`;
-      })
-      .join('');
+        </div>
+        <div class="category-list">${visible.map((row) => {
+          const idx = rows.indexOf(row), cat = categoryOf(row);
+          const color = String(cat.color).trim();
+          const safeColor = isCategoryHex(color) ? color : '#5b8cff';
+          const name = String(row.name || 'Sem nome');
+          const group = peers.get(connGroup(row)), pos = group.indexOf(row);
+          return `<article class="card category-card connection-card" aria-label="${esc(name)}" data-idx="${idx}" style="--category-card:${safeColor}">
+            <div class="category-card-head">
+              <input type="checkbox" data-conn-select aria-label="Selecionar ${esc(name)}" ${connectionSelection.has(row) ? 'checked' : ''}>
+              <div class="connection-card-id">
+                <div class="category-card-name"><h3>${esc(name)}</h3>${row.id != null ? `<span class="chip">#${esc(row.id)}</span>` : ''}</div>
+                <div class="connection-tags">${cat.name ? `<span class="chip connection-category">● ${esc(cat.name)}</span>` : ''}<span class="chip"><code>${esc(modeLabel(connMode(row)))}</code></span></div>
+              </div>
+              <button class="category-switch" role="switch" type="button" aria-label="Ativar ${esc(name)}" aria-checked="${connActive(row)}" data-conn-action="toggle"></button>
+            </div>
+            ${connDetailsHtml(row)}
+            <div class="category-card-foot">
+              <div class="category-rank" role="group" aria-label="Ordem na categoria">
+                <button type="button" class="icon-btn" aria-label="Subir ${esc(name)}" data-conn-action="up" ${pos === 0 ? 'disabled' : ''}>↑</button>
+                <span>${connOrder(row)}</span>
+                <button type="button" class="icon-btn" aria-label="Descer ${esc(name)}" data-conn-action="down" ${pos === group.length - 1 ? 'disabled' : ''}>↓</button>
+              </div>
+              <div class="category-card-actions">
+                <button class="icon-btn" type="button" data-edit="${idx}" title="Editar" aria-label="Editar ${esc(name)}">${ICON_EDIT}</button>
+                <button class="icon-btn" type="button" data-conn-action="preview" title="Prévia" aria-label="Prévia de ${esc(name)}">${connIcon('phone')}</button>
+                <button class="icon-btn" type="button" data-conn-action="duplicate" title="Duplicar" aria-label="Duplicar ${esc(name)}">${connIcon('copy')}</button>
+                <button class="icon-btn danger" type="button" data-del="${idx}" title="Excluir" aria-label="Excluir ${esc(name)}">${ICON_TRASH}</button>
+              </div>
+            </div>
+          </article>`;
+        }).join('')}</div>`}
+    </section>`;
+    const master = $('[data-conn-select-all]', root);
+    if (master) master.indeterminate = count > 0 && count < visible.length;
+  }
+
+  function handleConnectionAction(button) {
+    if (saveInFlight || !loadedRevision) return;
+    const action = button.dataset.connAction;
+    const row = rows[button.closest('[data-idx]')?.dataset.idx];
+    if (action === 'activate' || action === 'deactivate') {
+      const targets = filtered().filter((entry) => connectionSelection.has(entry));
+      if (!targets.length) return;
+      for (const target of targets) target.status = action === 'activate' ? 'ACTIVE' : 'INACTIVE';
+    } else if (!row) return;
+    else if (action === 'preview') {
+      const dialog = $('#connectionPreview');
+      const cat = categoryOf(row);
+      dialog.innerHTML = `<form method="dialog" class="category-form">
+        <div class="modal-head"><div class="modal-title"><h2 id="connectionPreviewTitle">Prévia da conexão</h2><small>Resumo sem credenciais ou conteúdo privado do túnel.</small></div></div>
+        <div class="modal-body"><h3>${esc(row.name || 'Sem nome')}</h3>
+          <p>${esc([cat.name, modeLabel(connMode(row)), connActive(row) ? 'Ativa' : 'Inativa'].filter(Boolean).join(' · '))}</p>${connDetailsHtml(row)}</div>
+        <div class="modal-foot"><button class="btn primary" autofocus>Fechar</button></div></form>`;
+      dialog.showModal();
+      return;
+    } else if (action === 'duplicate') {
+      openEditor(-1, row);
+      return;
+    } else if (action === 'toggle') row.status = connActive(row) ? 'INACTIVE' : 'ACTIVE';
+    else if (action === 'up' || action === 'down') {
+      const peers = rows.filter((entry) => connGroup(entry) === connGroup(row)).sort((a, b) => connOrder(a) - connOrder(b));
+      const from = peers.indexOf(row), to = from + (action === 'up' ? -1 : 1);
+      if (to < 0 || to >= peers.length) return;
+      [peers[from], peers[to]] = [peers[to], peers[from]];
+      peers.forEach((entry, index) => { entry.sorter = index + 1; });
+    } else return;
+    dirty = true;
+    renderConfigs();
+    const idx = rows.indexOf(row);
+    if (idx >= 0) $(`[data-idx="${idx}"] [data-conn-action="${action}"]`)?.focus({ preventScroll: true });
   }
 
   function renderGeneric() {
@@ -1602,11 +1709,16 @@
     return `<label class="fld"><span>${esc(f.l)}</span><input type="${ft === 'number' ? 'number' : 'text'}" id="${id}" data-k="${f.k}" value="${esc(v ?? '')}" placeholder="${esc(f.h || '')}"></label>`;
   }
 
-  function openEditor(idx) {
+  function openEditor(idx, copy) {
+    if (saveInFlight || !loadedRevision) return;
     editorOpener = document.activeElement;
     editIdx = idx;
     editorIsNew = idx < 0;
-    if (idx < 0) {
+    if (copy) {
+      editorDraft = deepClone(copy);
+      delete editorDraft.id;
+      editorDraft.name = (copy.name || 'Conexão') + ' (cópia)';
+    } else if (idx < 0) {
       const mode = schema ? schema.defaultMode : 'SSH_PROXY';
       editorDraft = { mode, type: mode };
       const cat = categories[0];
@@ -2073,7 +2185,14 @@
       dirty = false;
     }
     if (file !== 'app_configs') editingThemeId = null;
+    if (current === 'configs' || file === 'configs') connectionSelection.clear();
     current = file;
+    $('.toolbar').classList.toggle('connection-toolbar', file === 'configs');
+    $('#connectionGuide').classList.toggle('hidden', file !== 'configs');
+    $('#search').placeholder = file === 'configs' ? 'Pesquisar por nome' : 'Filtrar itens…';
+    for (const id of ['#connStatus', '#connCategory', '#connMode']) $(id).value = '';
+    $('#connFilters').open = false;
+    $('#connActions').open = false;
     $$('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.file === file));
     $('#pageTitle').textContent = TITLES[file] || file;
     $('#pageSub').textContent = SUBTITLES[file] || '';
@@ -2093,7 +2212,7 @@
     $('#import').classList.toggle('hidden', !(isConfigs || isThemeList || file === 'texts'));
     $('#import').textContent = file === 'texts' ? 'Importar JSON' : 'Importar';
     $('#add').classList.toggle('hidden', isReadonly || (isThemes && !isThemeList));
-    $('#add').textContent = file === 'categories' ? '+ Nova categoria' : isThemeList ? '+ Criar tema' : '+ Novo';
+    $('#add').textContent = file === 'categories' ? '+ Nova categoria' : isThemeList ? '+ Criar tema' : isConfigs ? '+ Adicionar' : '+ Novo';
     $('#save').classList.toggle('hidden', isReadonly || isThemeList || file === 'categories');
     $('#save').innerHTML = isThemes && editingThemeId ? 'Salvar tema' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg> Salvar';
     $('#restore').classList.toggle('hidden', isReadonly || isThemes);
@@ -2179,6 +2298,17 @@
     });
     $('#restore').addEventListener('click', restore);
     $('#search').addEventListener('input', render);
+    for (const id of ['#connStatus', '#connCategory', '#connMode']) $(id).addEventListener('change', renderConfigs);
+    $('#connReset').addEventListener('click', () => {
+      for (const id of ['#connStatus', '#connCategory', '#connMode']) $(id).value = '';
+      renderConfigs();
+    });
+    $('#connActions').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-conn-tool]');
+      if (!button || current !== 'configs') return;
+      $('#connActions').open = false;
+      $('#' + button.dataset.connTool).click();
+    });
     $('#changePass').addEventListener('click', openPasswordModal);
     $('#passClose').addEventListener('click', closePasswordModal);
     $('#passCancel').addEventListener('click', closePasswordModal);
@@ -2192,6 +2322,11 @@
     });
 
     $('#editor').addEventListener('click', (ev) => {
+      const connAction = ev.target.closest('[data-conn-action]');
+      if (current === 'configs' && connAction) {
+        handleConnectionAction(connAction);
+        return;
+      }
       const categoryAction = ev.target.closest('[data-category-action]');
       if (current === 'categories' && categoryAction) {
         handleCategoryAction(categoryAction);
@@ -2253,6 +2388,18 @@
     });
 
     $('#editor').addEventListener('change', async (ev) => {
+      if (current === 'configs' && ev.target.matches('[data-conn-select], [data-conn-select-all]')) {
+        const control = ev.target, all = control.matches('[data-conn-select-all]');
+        const idx = control.closest('[data-idx]')?.dataset.idx;
+        for (const row of all ? filtered() : [rows[idx]]) {
+          if (!row) continue;
+          if (control.checked) connectionSelection.add(row);
+          else connectionSelection.delete(row);
+        }
+        renderConfigs();
+        (all ? $('[data-conn-select-all]') : $(`[data-idx="${idx}"] [data-conn-select]`))?.focus({ preventScroll: true });
+        return;
+      }
       if (current === 'categories' && ev.target.matches('[data-category-select], [data-category-select-all]')) {
         const control = ev.target;
         const all = control.matches('[data-category-select-all]');
@@ -2327,6 +2474,7 @@
 
     document.addEventListener('keydown', (e) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+      if ($('#connectionPreview').open) return;
       if (e.key === 'Escape') {
         if (!$('#passModal').classList.contains('hidden')) closePasswordModal();
         else if ($('#htmlConfigModal')) $('#htmlConfigModal').remove();

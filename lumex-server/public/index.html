@@ -6,7 +6,7 @@
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
   <script src="/appearance.js?v=1"></script>
-  <link rel="stylesheet" href="/style.css?v=categories-dialog">
+  <link rel="stylesheet" href="/style.css?v=connections-view">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
@@ -95,11 +95,27 @@
 
       <main class="content">
         <div class="toolbar">
+          <div class="connection-toolbar-title"><h2>Configurações</h2></div>
+          <div class="connection-toolbar-summary" aria-label="Resumo das conexões">
+            <span><i aria-hidden="true">▤</i><span id="connTotal"></span></span>
+            <span><i aria-hidden="true">✓</i><span id="connActive"></span></span>
+            <span><i aria-hidden="true">○</i><span id="connInactive"></span></span>
+            <span><i aria-hidden="true">◇</i><span id="connCats"></span></span>
+          </div>
           <div class="search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <input type="search" id="search" placeholder="Filtrar itens…">
             <kbd>/</kbd>
           </div>
+          <details id="connFilters" class="connection-filters">
+            <summary class="btn ghost"><span aria-hidden="true">☷</span> Filtros <span id="connFilterCount"></span></summary>
+            <div class="connection-filter-fields">
+              <label class="fld"><span>Categoria</span><select id="connCategory"><option value="">Todas as categorias</option></select></label>
+              <label class="fld"><span>Protocolo</span><select id="connMode"><option value="">Todos os protocolos</option></select></label>
+              <label class="fld"><span>Status</span><select id="connStatus"><option value="">Todos os status</option><option value="active">Ativas</option><option value="inactive">Desativadas</option></select></label>
+              <button class="btn ghost" type="button" id="connReset">Limpar filtros</button>
+            </div>
+          </details>
           <span class="count" id="count"></span>
           <div class="toolbar-actions">
             <button class="btn ghost" id="reload" type="button" title="Recarregar">Atualizar</button>
@@ -107,11 +123,24 @@
             <button class="btn ghost" id="import" type="button">Importar</button>
             <button class="btn ghost" id="export" type="button">Exportar</button>
             <button class="btn primary" id="add" type="button">+ Novo</button>
+            <details id="connActions" class="connection-actions-menu">
+              <summary class="btn ghost">Ações <span aria-hidden="true">⌄</span></summary>
+              <div>
+                <button class="btn ghost" type="button" data-conn-tool="reload">Atualizar</button>
+                <button class="btn ghost" type="button" data-conn-tool="restore">Restaurar backup</button>
+                <button class="btn ghost" type="button" data-conn-tool="import">Importar JSON</button>
+                <button class="btn ghost" type="button" data-conn-tool="export">Exportar JSON</button>
+              </div>
+            </details>
             <button class="btn success" id="save" type="button">Salvar</button>
           </div>
           <input type="file" id="importFile" class="hidden" accept=".json,application/json">
         </div>
 
+        <details id="connectionGuide" class="connection-guide hidden">
+          <summary><span><strong>Guia rápido de configurações</strong><small>Organize e publique suas conexões.</small></span></summary>
+          <p>Use <strong>Adicionar</strong> para escolher um protocolo e configurar uma conexão. Use as setas para organizar os itens dentro da categoria. Depois de alterar a ordem, o status ou excluir um item, clique em <strong>Salvar</strong> para aplicar no app.</p>
+        </details>
         <div id="editor"></div>
         <div class="logs hidden">
           <div class="logs-head">
@@ -167,10 +196,11 @@
 
   <dialog id="categoryDialog" class="category-dialog" aria-labelledby="categoryDialogTitle"></dialog>
 
+  <dialog id="connectionPreview" class="category-dialog" aria-labelledby="connectionPreviewTitle"></dialog>
   <div class="toast" id="toast"></div>
 
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=categories-dialog"></script>
+  <script src="/app.js?v=connections-view"></script>
 </body>
 </html>
 
