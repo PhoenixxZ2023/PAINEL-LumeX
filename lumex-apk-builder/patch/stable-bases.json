@@ -1,4 +1,9 @@
 {
+  "5.0.32": {
+    "sha256": "4929cc518cc49e614227f45e208918c0899354e7beac21e166f9ad192c6bea67",
+    "label": "VPN 5.0.32 (Login compartilhado opcional)",
+    "bytes": 76240276
+  },
   "5.0.31": {
     "sha256": "523e9b4fde0e53280e353baa814c82e3569007a66461d38c1244dfb2de5fe7c3",
     "label": "VPN 5.0.31 (Usuário entre perfis)",
