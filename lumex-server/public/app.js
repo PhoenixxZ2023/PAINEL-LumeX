@@ -1051,6 +1051,7 @@
         <div class="modal-body"><h3>${esc(row.name || 'Sem nome')}</h3>
           <p>${esc([cat.name, modeLabel(connMode(row)), connActive(row) ? 'Ativa' : 'Inativa'].filter(Boolean).join(' · '))}</p>${connDetailsHtml(row)}</div>
         <div class="modal-foot"><button class="btn primary" autofocus>Fechar</button></div></form>`;
+      fitPanelDialog(dialog);
       dialog.showModal();
       return;
     } else if (action === 'duplicate') {
@@ -1345,6 +1346,15 @@
     }
   }
 
+  function fitPanelDialog(dialog) {
+    const view = window.visualViewport;
+    if (!view || view.width <= 0 || view.height <= 0) return;
+    dialog.style.setProperty('--dialog-view-width', view.width + 'px');
+    dialog.style.setProperty('--dialog-view-height', view.height + 'px');
+    dialog.style.setProperty('--dialog-center-x', (view.offsetLeft + view.width / 2) + 'px');
+    dialog.style.setProperty('--dialog-center-y', (view.offsetTop + view.height / 2) + 'px');
+  }
+
   function openCategoryDialog(row) {
     if (categoryBusy || !loadedRevision) return;
     const dialog = $('#categoryDialog');
@@ -1421,6 +1431,7 @@
       persistCategories(next, isNew ? 'Categoria criada.' : 'Categoria atualizada.', { form, clearFilter: isNew });
     });
     document.body.classList.add('category-dialog-open');
+    fitPanelDialog(dialog);
     dialog.showModal();
   }
 
@@ -2273,6 +2284,17 @@
   }
 
   function bind() {
+    let viewportFrame = 0;
+    const resizeDialogs = () => {
+      if (viewportFrame) return;
+      viewportFrame = requestAnimationFrame(() => {
+        viewportFrame = 0;
+        $$('.category-dialog[open]').forEach(fitPanelDialog);
+      });
+    };
+    window.addEventListener('resize', resizeDialogs);
+    window.visualViewport?.addEventListener('resize', resizeDialogs);
+    window.visualViewport?.addEventListener('scroll', resizeDialogs);
     $$('#tabs .tab').forEach((t) =>
       t.addEventListener('click', () => {
         selectTab(t.dataset.file);

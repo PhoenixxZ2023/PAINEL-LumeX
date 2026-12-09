@@ -1527,10 +1527,18 @@ legend {
 body.category-dialog-open { overflow: hidden; }
 .category-dialog {
   box-sizing: border-box;
-  width: min(550px, calc(100% - 24px));
-  max-height: 92vh;
-  max-height: 92dvh;
+  position: fixed;
+  inset: auto;
+  top: var(--dialog-center-y, 50%);
+  left: var(--dialog-center-x, 50%);
+  transform: translate(-50%, -50%);
+  width: min(550px, calc(var(--dialog-view-width, 100vw) - 24px));
+  max-width: none;
+  max-height: calc(var(--dialog-view-height, 100vh) - 24px);
+  max-height: calc(var(--dialog-view-height, 100dvh) - 24px);
+  margin: 0;
   padding: 0;
+  container-type: inline-size;
   border: 1px solid var(--line);
   border-radius: 17px;
   background: var(--panel);
@@ -1539,9 +1547,17 @@ body.category-dialog-open { overflow: hidden; }
   overflow: hidden;
 }
 .category-dialog::backdrop { background: rgb(3 7 14 / .74); }
-.category-form { display: flex; flex-direction: column; max-height: 91vh; max-height: 91dvh; }
+.category-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--dialog-view-height, 100vh) - 26px);
+  max-height: calc(var(--dialog-view-height, 100dvh) - 26px);
+  overflow-wrap: anywhere;
+}
 .category-form .modal-head, .category-form .modal-foot { flex: none; }
-.category-form .modal-body { min-height: 0; overscroll-behavior: contain; }
+.category-form .modal-body { min-height: 0; min-width: 0; overflow-x: hidden; overscroll-behavior: contain; }
+.category-form .modal-head .icon-btn { flex: 0 0 auto; }
+.category-form .modal-foot .btn { min-width: 0; white-space: normal; text-align: center; }
 .category-form h2:focus { outline: 0; }
 .category-form-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
 .category-form .category-color { max-width: none; }
@@ -1553,7 +1569,7 @@ body.category-dialog-open { overflow: hidden; }
 }
 @media (max-width: 520px) {
   .category-dialog .category-palette { gap: 8px; padding: 11px; }
-  .category-dialog .category-sv { height: clamp(112px, 33vw, 146px); }
+  .category-dialog .category-sv { height: clamp(88px, 27vw, 128px); }
 }
 
 /* Aba Conexões: resumo, filtros e cartões, sem mudar os dados do aplicativo. */
@@ -1683,6 +1699,14 @@ body.category-dialog-open { overflow: hidden; }
   .connection-toolbar-summary { grid-template-columns: minmax(0, 1fr); }
 }
 
+@container (max-width: 325px) {
+  .category-form .modal-head, .category-form .modal-body, .category-form .modal-foot { padding: 9px 11px; }
+  .category-form .modal-foot .btn { flex: 1; padding-inline: 5px; }
+  .category-form-grid { gap: 10px; }
+  .category-form .category-palette { gap: 8px; padding: 9px; }
+  .category-form .category-sv { height: clamp(75px, 32cqw, 112px); }
+}
+
 /* Categories share the overview, guide and list layout from Connections. */
 .toolbar:not(.category-overview) :is(.category-overview-title,.category-overview-summary,.category-status-filter,#categoryActions) { display: none; }
 .category-overview {
@@ -1695,9 +1719,15 @@ body.category-dialog-open { overflow: hidden; }
   border-radius: 16px;
 }
 .category-overview-title h2 { margin: 0; font-size: clamp(17px, 4.6vw, 22px); }
-.category-overview .toolbar-actions { order: 1; justify-content: flex-start; width: auto; }
+.category-overview .toolbar-actions { order: 1; justify-content: flex-start; width: auto; min-width: 0; flex-wrap: wrap; }
+.category-overview #add { min-width: 0; white-space: normal; }
 .category-overview #categoryActions { display: block; position: relative; }
-.category-overview #categoryActions[open] > div { display: grid; gap: 7px; }
+.category-overview #categoryActions[open] > div {
+  display: grid; gap: 7px;
+  left: auto; right: 0;
+  max-width: min(320px, calc(100vw - 58px));
+}
+.category-overview #categoryActions > div .btn { white-space: normal; }
 .category-overview #categoryActions summary { list-style: none; cursor: pointer; height: 100%; }
 .category-overview #categoryActions summary::-webkit-details-marker { display: none; }
 .category-overview .toolbar-actions > :is(#reload,#restore),
