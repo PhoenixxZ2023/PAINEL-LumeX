@@ -285,6 +285,10 @@ a { color: inherit; }
 }
 .menu-toggle:hover { color: var(--text); background: var(--panel-2); }
 .menu-toggle svg { width: 20px; height: 20px; }
+.menu-toggle .menu-close,
+.menu-toggle[aria-expanded="true"] .menu-bars { display: none; }
+.menu-toggle[aria-expanded="true"] .menu-close { display: inline; }
+.brand .menu-toggle { margin-left: auto; flex: 0 0 auto; width: 42px; height: 42px; }
 
 .page-heading { min-width: 0; flex: 1; }
 .eyebrow {
@@ -1201,7 +1205,11 @@ legend {
     position: fixed;
     left: 0;
     top: 0;
-    width: var(--sidebar-w);
+    width: min(var(--sidebar-w), calc(100vw - 28px));
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     transform: translateX(-105%);
     box-shadow: none;
   }
@@ -1225,6 +1233,10 @@ legend {
     padding-top: 4px;
     border-top: 1px solid var(--line-soft);
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
 }
 
 @media (max-width: 620px) {

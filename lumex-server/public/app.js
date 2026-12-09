@@ -2269,18 +2269,38 @@
     if (res[1].status === 'fulfilled') cdns = res[1].value.data || [];
   }
 
-  function closeSidebar() {
-    const sb = $('#sidebar');
-    const ov = $('#sidebarOverlay');
-    if (sb) sb.classList.remove('open');
-    if (ov) ov.classList.remove('show');
+  const sidebarMobile = window.matchMedia('(max-width: 900px)');
+
+  function setSidebar(requestedOpen) {
+    const drawer = $('#sidebar');
+    const toggle = $('#menuToggle');
+    const workspace = $('.workspace');
+    const wasOpen = drawer.classList.contains('open');
+    const open = requestedOpen && sidebarMobile.matches;
+    const hadFocus = drawer.contains(document.activeElement);
+    drawer.classList.toggle('open', open);
+    $('#sidebarOverlay').classList.toggle('show', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+
+    if (open) {
+      drawer.inert = false;
+      const brand = $('.brand', drawer);
+      if (toggle.parentElement !== brand) brand.append(toggle);
+      toggle.focus({ preventScroll: true });
+      workspace.inert = true;
+    } else {
+      workspace.inert = false;
+      const topbar = $('.topbar');
+      if (toggle.parentElement !== topbar) topbar.prepend(toggle);
+      if (sidebarMobile.matches && (wasOpen || hadFocus)) toggle.focus({ preventScroll: true });
+      else if (wasOpen) $('.tab.active', drawer)?.focus({ preventScroll: true });
+      drawer.inert = sidebarMobile.matches;
+    }
   }
 
-  function openSidebar() {
-    const sb = $('#sidebar');
-    const ov = $('#sidebarOverlay');
-    if (sb) sb.classList.add('open');
-    if (ov) ov.classList.add('show');
+  function closeSidebar() {
+    setSidebar(false);
   }
 
   function bind() {
@@ -2310,10 +2330,10 @@
         location.reload();
       } catch (e) { toast(e.message, 'err'); }
     });
-    const menuToggle = $('#menuToggle');
-    if (menuToggle) menuToggle.addEventListener('click', openSidebar);
-    const overlay = $('#sidebarOverlay');
-    if (overlay) overlay.addEventListener('click', closeSidebar);
+    $('#menuToggle').addEventListener('click', () => setSidebar(!$('#sidebar').classList.contains('open')));
+    $('#sidebarOverlay').addEventListener('click', closeSidebar);
+    sidebarMobile.addEventListener('change', closeSidebar);
+    closeSidebar();
 
     $('#save').addEventListener('click', save);
     const dirtySave = $('#dirtySave');
@@ -2355,7 +2375,10 @@
         $('#' + button.dataset.connTool).click();
       });
     }
-    $('#changePass').addEventListener('click', openPasswordModal);
+    $('#changePass').addEventListener('click', () => {
+      closeSidebar();
+      openPasswordModal();
+    });
     $('#passClose').addEventListener('click', closePasswordModal);
     $('#passCancel').addEventListener('click', closePasswordModal);
     $('#passSave').addEventListener('click', savePassword);
