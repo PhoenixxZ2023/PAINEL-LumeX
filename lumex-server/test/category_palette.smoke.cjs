@@ -36,7 +36,8 @@ async function port(){
     const lambda=require('@sparticuz/chromium').default;
     browser=await chromium.launch({executablePath:await lambda.executablePath(),args:lambda.args,headless:true});
     const width=Number(process.env.LUMEX_TEST_WIDTH)||980;
-    const context=await browser.newContext({viewport:{width,height:810},isMobile:width<700,hasTouch:width<700,colorScheme:width<700?'dark':'light'});
+    const height=Number(process.env.LUMEX_TEST_HEIGHT)||810;
+    const context=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:width<700,colorScheme:width<700?'dark':'light'});
     const page=await context.newPage();
     page.setDefaultTimeout(9000);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -54,6 +55,13 @@ async function port(){
     const first=page.getByRole('article',{name:'Original',exact:true});
     await first.waitFor();
     assert.equal(await cards.count(),1);
+    const actions=page.locator('#categoryActions');
+    await actions.locator('summary').click();
+    const menuBounds=await actions.locator('div').boundingBox();
+    assert(menuBounds && menuBounds.x>=0 && menuBounds.x+menuBounds.width<=width+1);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+    assert(await actions.getByRole('button',{name:'Restaurar backup'}).isVisible());
+    await actions.locator('summary').click();
     assert.equal(await page.locator('#categoryTotal').textContent(),'1 categoria');
     assert.equal(await page.locator('#categoryActive').textContent(),'1 ativa');
     assert.equal(await page.locator('#categoryInactive').textContent(),'0 desativadas');
@@ -80,9 +88,30 @@ async function port(){
     await page.getByRole('button',{name:'+ Nova categoria',exact:true}).click();
     await dlg.getByRole('heading',{name:'Nova categoria'}).waitFor();
     assert.equal(await name.inputValue(),'');
-    const bounds=await dlg.boundingBox();
-    assert(bounds && bounds.x>=0 && bounds.x+bounds.width<=width);
-    assert(bounds.y>=0 && bounds.y+bounds.height<=810);
+    const viewportFit=()=>page.waitForFunction(()=>{
+      const view=window.visualViewport;
+      const dialog=document.querySelector('#categoryDialog');
+      const inside=(rect)=>rect.left>=view.offsetLeft-1 && rect.right<=view.offsetLeft+view.width+1
+        && rect.top>=view.offsetTop-1 && rect.bottom<=view.offsetTop+view.height+1;
+      return dialog.open && [dialog, ...dialog.querySelectorAll('.modal-head button, .modal-foot button')]
+        .every(el=>inside(el.getBoundingClientRect()));
+    });
+    await viewportFit();
+    if(width<700){
+      const cdp=await context.newCDPSession(page);
+      await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:1.35});
+      await page.waitForFunction(()=>visualViewport.scale>1.2);
+      await viewportFit();
+      await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+      await page.waitForFunction(()=>visualViewport.scale<1.05);
+      await name.focus();
+      await page.setViewportSize({width,height:Math.round(height*0.57)});
+      await viewportFit();
+      const inner=await dlg.locator('.modal-body').evaluate(el=>({client:el.clientHeight,scroll:el.scrollHeight,w:el.clientWidth,sw:el.scrollWidth}));
+      assert(inner.client>0 && inner.scroll>inner.client && inner.sw<=inner.w+1);
+      await page.setViewportSize({width,height});
+      await viewportFit();
+    }
     await name.fill('Rascunho');
     await dlg.getByRole('button',{name:'Verde',exact:true}).click();
     assert.equal(await hex.inputValue(),'#14A678');
@@ -198,7 +227,7 @@ async function port(){
     await page.getByRole('button',{name:'Atualizar',exact:true}).click();
     await page.getByRole('article',{name:'Atualizada por outra sessão',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
-    console.log('Categorias: janela, cancelar, salvar, paleta, edição, ordem, seleção e exclusão verificadas em '+width+' px.');
+    console.log('Categorias: janela, cancelar, salvar, paleta, edição, ordem, seleção e exclusão verificadas em '+width+'x'+height+' px.');
   }finally{
     if(browser)await browser.close();
     child.kill();
