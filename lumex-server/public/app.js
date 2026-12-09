@@ -987,11 +987,127 @@
         </article>`;
       })
       .join('');
+    if (current === 'categories') $$('[data-category-color]', $('#editor')).forEach(bindCategoryColor);
   }
 
   function fieldsHtml(row) {
-    const keys = Object.keys(row).filter((k) => k !== 'id');
-    return `<div class="form-grid">${keys.map((k) => cellHtml(row, k)).join('')}</div>`;
+    const isCategory = current === 'categories';
+    const keys = Object.keys(row).filter((k) => k !== 'id' && (!isCategory || k !== 'color'));
+    return `<div class="form-grid">${keys.map((k) => cellHtml(row, k)).join('')}${isCategory ? categoryColorHtml(row.color) : ''}</div>`;
+  }
+
+  const CATEGORY_COLORS = [
+    ['Azul', '#5B8CFF'], ['Verde', '#14A678'], ['Roxo', '#895BDB'],
+    ['Dourado', '#D99616'], ['Vermelho', '#D84C53'], ['Grafite', '#263349'],
+  ];
+  const DEFAULT_CATEGORY_COLOR = CATEGORY_COLORS[0][1];
+  const isCategoryHex = (value) => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+  const byteHex = (value) => Math.round(value).toString(16).padStart(2, '0');
+
+  function categoryColorState(value) {
+    let hex = value.slice(1);
+    if (hex.length <= 4) hex = [...hex].map((n) => n + n).join('');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const v = Math.max(r, g, b), delta = v - Math.min(r, g, b);
+    const h = !delta ? 0 : v === r ? (g - b) / delta : v === g ? 2 + (b - r) / delta : 4 + (r - g) / delta;
+    return {
+      h: (h * 60 + 360) % 360, s: v ? delta / v : 0, v,
+      a: hex.length === 8 ? parseInt(hex.slice(6), 16) : 255,
+    };
+  }
+
+  function categoryColorHex({ h, s, v, a }) {
+    const channel = (n) => {
+      const k = (n + h / 60) % 6;
+      return byteHex(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return ('#' + channel(5) + channel(3) + channel(1) + (a === 255 ? '' : byteHex(a))).toUpperCase();
+  }
+
+  function categoryColorHtml(value) {
+    return `<div class="category-color wide" data-category-color>
+      <label class="fld"><span>Cor da categoria (hexadecimal opcional)</span>
+        <input type="text" data-key="color" data-kind="category-color" value="${esc(fmt(value))}" placeholder="#RRGGBB ou #RRGGBBAA" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="category-palette">
+        <div class="category-sv" aria-hidden="true"><i></i></div>
+        <label class="category-color-range"><span>Matiz</span><input type="range" min="0" max="360" data-color-part="h" class="category-hue"></label>
+        <label class="category-color-range"><span>Opacidade</span><input type="range" min="0" max="255" data-color-part="a" class="category-alpha"></label>
+        <div class="category-swatches" role="group" aria-label="Cores prontas">
+          ${CATEGORY_COLORS.map(([name, color]) => `<button type="button" title="${name}" aria-label="${name}" data-color-preset="${color}" style="--swatch:${color}"></button>`).join('')}
+        </div>
+        <details class="category-color-fine"><summary>Ajuste fino da cor</summary>
+          <label class="category-color-range"><span>Saturação</span><input type="range" min="0" max="100" data-color-part="s"></label>
+          <label class="category-color-range"><span>Brilho</span><input type="range" min="0" max="100" data-color-part="v"></label>
+        </details>
+      </div>
+    </div>`;
+  }
+
+  function bindCategoryColor(root) {
+    const hex = $('input[data-key="color"]', root);
+    const pad = $('.category-sv', root);
+    let color = categoryColorState(isCategoryHex(hex.value.trim()) ? hex.value.trim() : DEFAULT_CATEGORY_COLOR);
+    let updating = false;
+    const ranges = $$('[data-color-part]', root);
+    function paint() {
+      const opaque = categoryColorHex({ ...color, a: 255 });
+      const currentHex = categoryColorHex(color);
+      root.style.setProperty('--category-hue', `hsl(${color.h} 100% 50%)`);
+      root.style.setProperty('--category-opaque', opaque);
+      root.style.setProperty('--category-current', currentHex);
+      root.style.setProperty('--category-s', (color.s * 100) + '%');
+      root.style.setProperty('--category-y', ((1 - color.v) * 100) + '%');
+      for (const range of ranges) {
+        const key = range.dataset.colorPart;
+        range.value = String(Math.round(color[key] * (key === 's' || key === 'v' ? 100 : 1)));
+      }
+      for (const button of $$('[data-color-preset]', root)) {
+        button.setAttribute('aria-pressed', String(button.dataset.colorPreset === currentHex));
+      }
+    }
+    function apply() {
+      updating = true;
+      hex.value = categoryColorHex(color);
+      hex.dispatchEvent(new Event('input', { bubbles: true }));
+      updating = false;
+      paint();
+    }
+    hex.addEventListener('input', () => {
+      const value = hex.value.trim();
+      if (!updating && isCategoryHex(value)) {
+        color = categoryColorState(value);
+        paint();
+      }
+    });
+    for (const range of ranges) range.addEventListener('input', () => {
+      const key = range.dataset.colorPart;
+      color[key] = Number(range.value) / (key === 's' || key === 'v' ? 100 : 1);
+      apply();
+    });
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-color-preset]');
+      if (button) {
+        color = categoryColorState(button.dataset.colorPreset);
+        apply();
+      }
+    });
+    function place(event) {
+      const rect = pad.getBoundingClientRect();
+      const clamp = (n) => Math.max(0, Math.min(1, n));
+      color.s = clamp((event.clientX - rect.left) / rect.width);
+      color.v = 1 - clamp((event.clientY - rect.top) / rect.height);
+      apply();
+    }
+    pad.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      pad.setPointerCapture(event.pointerId);
+      place(event);
+    });
+    pad.addEventListener('pointermove', (event) => {
+      if (pad.hasPointerCapture(event.pointerId)) place(event);
+    });
+    paint();
   }
 
   function cellHtml(row, key) {
@@ -1018,6 +1134,13 @@
 
   async function save() {
     if (saveInFlight || current === 'home' || current === 'logs' || current === 'build') return false;
+    const invalidColor = $('#editor [data-kind="category-color"][aria-invalid="true"]');
+    if (invalidColor) {
+      invalidColor.closest('.gen').classList.add('open');
+      invalidColor.reportValidity();
+      toast('Escolha uma cor na paleta ou informe um hexadecimal válido.', 'err');
+      return false;
+    }
     const invalidJson = $$('#editor [data-kind="json"]').find((el) => el.dataset.invalid === '1');
     if (invalidJson) {
       invalidJson.focus();
@@ -1108,7 +1231,8 @@
       return;
     }
     if (current === 'categories') {
-      rows.push({ id: nextCategoryId(), name: 'Nova categoria', color: '#5b8cff', sorter: rows.length + 1, status: 'ACTIVE' });
+      rows.push({ id: nextCategoryId(), name: 'Nova categoria', color: DEFAULT_CATEGORY_COLOR, sorter: rows.length + 1, status: 'ACTIVE' });
+      $('#search').value = '';
     } else if (current === 'cdns') {
       rows.push({ id: randomId(), name: 'Novo endpoint', value: '' });
     } else if (current === 'app_configs') {
@@ -1119,7 +1243,10 @@
     dirty = true;
     render();
     const card = $(`.card.gen[data-idx="${rows.length - 1}"]`);
-    if (card) card.classList.add('open');
+    if (card) {
+      card.classList.add('open');
+      if (current === 'categories') card.scrollIntoView({ block: 'start' });
+    }
   }
 
   function randomId() {
@@ -1945,6 +2072,16 @@
             : el.value;
           break;
         }
+        case 'category-color':
+          val = el.value.trim();
+          if (val && !isCategoryHex(val)) {
+            el.setAttribute('aria-invalid', 'true');
+            el.setCustomValidity('Use uma cor hexadecimal, como #5B8CFF ou #5B8CFFCC.');
+            return;
+          }
+          el.removeAttribute('aria-invalid');
+          el.setCustomValidity('');
+          break;
         case 'json':
           try {
             val = JSON.parse(el.value);
