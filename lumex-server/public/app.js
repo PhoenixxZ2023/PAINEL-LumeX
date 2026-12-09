@@ -273,6 +273,7 @@
   }
 
   async function load() {
+    if (current === 'categories' && categoryBusy) return;
     const loadToken = ++buildWatchToken;
     loadedRevision = null;
     themeListRevision = null;
@@ -312,6 +313,7 @@
       const { data, revision } = await api(`/api/${current}`);
       if (loadToken !== buildWatchToken) return;
       rows = data;
+      if (current === 'categories') categorySelection.clear();
       loadedRevision = revision;
       dirty = false;
       render();
@@ -596,7 +598,8 @@
   function render() {
     $('#logs').parentElement.classList.add('hidden');
     $('#editor').classList.remove('hidden');
-    if (current === 'configs') renderConfigs();
+    if (current === 'categories') renderCategories();
+    else if (current === 'configs') renderConfigs();
     else if (current === 'app_configs') editingThemeId ? renderAppConfigs() : renderAppThemes();
     else renderGeneric();
   }
@@ -987,13 +990,11 @@
         </article>`;
       })
       .join('');
-    if (current === 'categories') $$('[data-category-color]', $('#editor')).forEach(bindCategoryColor);
   }
 
   function fieldsHtml(row) {
-    const isCategory = current === 'categories';
-    const keys = Object.keys(row).filter((k) => k !== 'id' && (!isCategory || k !== 'color'));
-    return `<div class="form-grid">${keys.map((k) => cellHtml(row, k)).join('')}${isCategory ? categoryColorHtml(row.color) : ''}</div>`;
+    const keys = Object.keys(row).filter((k) => k !== 'id');
+    return `<div class="form-grid">${keys.map((k) => cellHtml(row, k)).join('')}</div>`;
   }
 
   const CATEGORY_COLORS = [
@@ -1027,7 +1028,7 @@
   function categoryColorHtml(value) {
     return `<div class="category-color wide" data-category-color>
       <label class="fld"><span>Cor da categoria (hexadecimal opcional)</span>
-        <input type="text" data-key="color" data-kind="category-color" value="${esc(fmt(value))}" placeholder="#RRGGBB ou #RRGGBBAA" autocomplete="off" spellcheck="false">
+        <input type="text" data-category-hex value="${esc(fmt(value))}" placeholder="#RRGGBB ou #RRGGBBAA" autocomplete="off" spellcheck="false">
       </label>
       <div class="category-palette">
         <div class="category-sv" aria-hidden="true"><i></i></div>
@@ -1045,7 +1046,7 @@
   }
 
   function bindCategoryColor(root) {
-    const hex = $('input[data-key="color"]', root);
+    const hex = $('[data-category-hex]', root);
     const pad = $('.category-sv', root);
     let color = categoryColorState(isCategoryHex(hex.value.trim()) ? hex.value.trim() : DEFAULT_CATEGORY_COLOR);
     let updating = false;
@@ -1110,6 +1111,225 @@
     paint();
   }
 
+  const categorySelection = new Set();
+  let categoryBusy = false;
+  const categoryOrder = (row) => {
+    const order = Number(row.sorter ?? row.order);
+    return Number.isSafeInteger(order) && order >= 1 ? order : Number.MAX_SAFE_INTEGER;
+  };
+  const categoryActive = (row) => (row.status || 'ACTIVE') === 'ACTIVE';
+  const orderedCategories = (list) => [...list].sort((a, b) => categoryOrder(a) - categoryOrder(b));
+  const categoryIdx = (row) => rows.indexOf(row);
+
+  function renderCategories() {
+    updateCount();
+    const ordered = orderedCategories(rows);
+    const matching = new Set(filtered());
+    const visible = ordered.filter((row) => matching.has(row));
+    const root = $('#editor');
+    if (!visible.length) {
+      root.innerHTML = rows.length
+        ? emptyState('Nada encontrado', 'Ajuste o filtro para ver as categorias.', false)
+        : emptyState('Nenhuma categoria', 'Use “Nova categoria” para adicionar a primeira.');
+      return;
+    }
+    const count = visible.filter((row) => categorySelection.has(row)).length;
+    const checked = count === visible.length;
+    const disabled = categoryBusy || !loadedRevision ? 'disabled' : '';
+    const orders = new Map(ordered.map((row, index) => [row, index]));
+    const moveDisabled = matching.size !== rows.length;
+    const title = moveDisabled ? 'Limpe o filtro para alterar a ordem' : 'Alterar ordem';
+    root.innerHTML = `<div class="category-toolbar">
+      <label><input type="checkbox" data-category-select-all ${checked ? 'checked' : ''} ${disabled}>
+        <span>Selecionar tudo <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
+      <div class="category-bulk" ${count ? '' : 'hidden'}>
+        <small>${count} ${count === 1 ? 'selecionada' : 'selecionadas'}</small>
+        <button class="btn ghost" type="button" data-category-action="activate" ${disabled}>Ativar</button>
+        <button class="btn ghost" type="button" data-category-action="deactivate" ${disabled}>Desativar</button>
+      </div>
+    </div><div class="category-list">${visible.map((row) => {
+      const idx = categoryIdx(row), index = orders.get(row), position = categoryOrder(row);
+      const active = categoryActive(row);
+      const color = String(row.color ?? '').trim();
+      const valid = isCategoryHex(color);
+      const name = String(row.name || 'Sem nome');
+      return `<article class="card category-card" data-category-index="${idx}" aria-label="${esc(name)}" style="--category-card:${valid ? color : 'var(--line)'}">
+        <div class="category-card-head">
+          <input type="checkbox" data-category-select aria-label="Selecionar ${esc(name)}" ${categorySelection.has(row) ? 'checked' : ''} ${disabled}>
+          <div class="category-card-name"><h3>${esc(name)}</h3>${row.id != null ? `<span class="chip">#${esc(row.id)}</span>` : ''}</div>
+          <button class="category-switch" role="switch" type="button" aria-label="Ativar ${esc(name)}" aria-checked="${active}" title="${active ? 'Ativa' : 'Inativa'}" data-category-action="toggle" ${disabled}></button>
+        </div>
+        <div class="category-preview"><span class="category-color-chip" aria-hidden="true"></span><code>${esc(color || 'Sem cor definida')}</code></div>
+        <div class="category-card-foot">
+          <div class="category-rank" role="group" aria-label="Ordem" title="${title}">
+            <button type="button" class="icon-btn" aria-label="Subir ${esc(name)}" data-category-action="up" ${moveDisabled || index === 0 ? 'disabled' : disabled}>↑</button>
+            <span>${position === Number.MAX_SAFE_INTEGER ? index + 1 : position}</span>
+            <button type="button" class="icon-btn" aria-label="Descer ${esc(name)}" data-category-action="down" ${moveDisabled || index === ordered.length - 1 ? 'disabled' : disabled}>↓</button>
+          </div>
+          <div class="category-card-actions">
+            <button class="icon-btn" type="button" data-category-action="edit" title="Editar" aria-label="Editar ${esc(name)}" ${disabled}>${ICON_EDIT}</button>
+            <button class="icon-btn danger" type="button" data-category-action="remove" title="Excluir" aria-label="Excluir ${esc(name)}" ${disabled}>${ICON_TRASH}</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('')}</div>`;
+    $('[data-category-select-all]', root).indeterminate = count > 0 && !checked;
+  }
+
+  async function persistCategories(next, message, { form, force = false, clearFilter = false } = {}) {
+    if (current !== 'categories' || categoryBusy || !loadedRevision) return false;
+    const revision = loadedRevision, view = buildWatchToken;
+    const dialog = $('#categoryDialog');
+    categoryBusy = true;
+    if (form) {
+      form.setAttribute('aria-busy', 'true');
+      for (const control of form.elements) control.disabled = true;
+    } else renderCategories();
+    let success = false;
+    try {
+      const result = await api('/api/categories', {
+        method: 'PUT', headers: revisionHeaders(revision),
+        body: JSON.stringify({ data: next, ...(force ? { force: true } : {}) }),
+      });
+      if (current !== 'categories' || view !== buildWatchToken) return false;
+      loadedRevision = result.revision;
+      rows = next;
+      categories = deepClone(rows);
+      categorySelection.clear();
+      if (clearFilter) $('#search').value = '';
+      success = true;
+      if (form) dialog.close();
+      toast(message, 'ok');
+      return true;
+    } catch (error) {
+      if (current !== 'categories' || view !== buildWatchToken) return false;
+      const message = error.status === 412
+        ? 'Outra sessão alterou as categorias. Recarregue a lista antes de tentar novamente.'
+        : 'Não foi possível salvar: ' + error.message;
+      if (form) {
+        const notice = $('.form-error', form);
+        notice.textContent = message;
+        notice.classList.remove('hidden');
+        notice.focus();
+      } else toast(message, 'err');
+      return false;
+    } finally {
+      categoryBusy = false;
+      if (form) {
+        form.removeAttribute('aria-busy');
+        for (const control of form.elements) control.disabled = false;
+      }
+      if (current === 'categories' && view === buildWatchToken && (!form || success)) renderCategories();
+    }
+  }
+
+  function openCategoryDialog(row) {
+    if (categoryBusy || !loadedRevision) return;
+    const dialog = $('#categoryDialog');
+    const isNew = !row;
+    const title = isNew ? 'Nova categoria' : 'Editar categoria';
+    const maxOrder = rows.reduce((highest, entry) => {
+      const order = categoryOrder(entry);
+      return order === Number.MAX_SAFE_INTEGER ? highest : Math.max(highest, order);
+    }, 0);
+    const nextOrder = Math.min(Number.MAX_SAFE_INTEGER - 1, maxOrder + 1);
+    const order = isNew ? nextOrder : categoryOrder(row) === Number.MAX_SAFE_INTEGER ? 1 : categoryOrder(row);
+    const color = isNew ? DEFAULT_CATEGORY_COLOR : row.color;
+    const opener = document.activeElement;
+    dialog.innerHTML = `<form class="category-form">
+      <div class="modal-head">
+        <div class="modal-title"><h2 id="categoryDialogTitle" tabindex="-1" autofocus>${title}</h2>
+          <small>Defina nome, ordem, status e cor.</small></div>
+        <button class="icon-btn" type="button" data-category-close aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="category-form-grid">
+          <label class="fld"><span>Nome</span><input name="name" type="text" required placeholder="Ex.: Premium" value="${esc(row?.name ?? '')}"></label>
+          <label class="fld"><span>Ordem</span><input name="order" type="number" required min="1" max="9007199254740990" step="1" value="${order}"></label>
+          <label class="fld wide"><span>Status</span><select name="status">
+            <option value="ACTIVE" ${isNew || categoryActive(row) ? 'selected' : ''}>Ativo</option>
+            <option value="INACTIVE" ${!isNew && !categoryActive(row) ? 'selected' : ''}>Inativo</option>
+          </select></label>
+          ${categoryColorHtml(color)}
+        </div>
+      </div>
+      <p class="form-error category-error hidden" role="alert" tabindex="-1"></p>
+      <div class="modal-foot">
+        <button class="btn ghost" type="button" data-category-close>Cancelar</button>
+        <button class="btn primary" type="submit">${isNew ? 'Criar categoria' : 'Salvar categoria'}</button>
+      </div>
+    </form>`;
+    const form = $('form', dialog);
+    const name = form.elements.namedItem('name');
+    const hex = $('[data-category-hex]', form);
+    bindCategoryColor($('[data-category-color]', form));
+    const originalColor = hex.value;
+    function validateColor() {
+      const value = hex.value.trim();
+      const invalid = value && !isCategoryHex(value) && hex.value !== originalColor;
+      hex.setCustomValidity(invalid ? 'Use uma cor como #5B8CFF ou #5B8CFFCC.' : '');
+      if (invalid) hex.setAttribute('aria-invalid', 'true');
+      else hex.removeAttribute('aria-invalid');
+    }
+    hex.addEventListener('input', validateColor);
+    name.addEventListener('input', () => name.setCustomValidity(''));
+    for (const button of $$('[data-category-close]', dialog)) {
+      button.addEventListener('click', () => { if (!categoryBusy) dialog.close(); });
+    }
+    dialog.oncancel = (event) => { if (categoryBusy) event.preventDefault(); };
+    dialog.onclose = () => {
+      document.body.classList.remove('category-dialog-open');
+      // A successful write re-renders the list; use its stable toolbar as fallback.
+      if (opener?.isConnected) opener.focus();
+      else if (current === 'categories') $('#add').focus();
+    };
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      name.setCustomValidity(name.value.trim() ? '' : 'Informe o nome da categoria.');
+      validateColor();
+      if (!form.reportValidity()) return;
+      const category = {
+        ...(row || { id: nextCategoryId() }),
+        name: name.value.trim(),
+        color: hex.value === originalColor && !isNew ? row.color : hex.value.trim(),
+        sorter: Number(form.elements.namedItem('order').value),
+        status: form.elements.namedItem('status').value,
+      };
+      const next = isNew ? [...rows, category] : rows.map((entry) => entry === row ? category : entry);
+      persistCategories(next, isNew ? 'Categoria criada.' : 'Categoria atualizada.', { form, clearFilter: isNew });
+    });
+    document.body.classList.add('category-dialog-open');
+    dialog.showModal();
+  }
+
+  function handleCategoryAction(button) {
+    if (categoryBusy || !loadedRevision) return;
+    const action = button.dataset.categoryAction;
+    const row = rows[button.closest('[data-category-index]')?.dataset.categoryIndex];
+    if (action === 'activate' || action === 'deactivate') {
+      const status = action === 'activate' ? 'ACTIVE' : 'INACTIVE';
+      const selected = new Set(filtered().filter((entry) => categorySelection.has(entry)));
+      if (selected.size) persistCategories(rows.map((entry) => selected.has(entry) ? { ...entry, status } : entry), 'Status das categorias atualizado.');
+    } else if (!row) return;
+    else if (action === 'edit') openCategoryDialog(row);
+    else if (action === 'toggle') {
+      const status = categoryActive(row) ? 'INACTIVE' : 'ACTIVE';
+      persistCategories(rows.map((entry) => entry === row ? { ...entry, status } : entry), 'Status da categoria atualizado.');
+    } else if (action === 'remove') {
+      const next = rows.filter((entry) => entry !== row);
+      if (confirm(`Excluir a categoria “${row.name || 'Sem nome'}”?`)) {
+        persistCategories(next, 'Categoria excluída.', { force: next.length === 0 });
+      }
+    } else if (action === 'up' || action === 'down') {
+      if (filtered().length !== rows.length) return;
+      const ordered = orderedCategories(rows), from = ordered.indexOf(row);
+      const to = from + (action === 'up' ? -1 : 1);
+      if (to < 0 || to >= ordered.length) return;
+      [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+      persistCategories(ordered.map((entry, index) => ({ ...entry, sorter: index + 1 })), 'Ordem das categorias atualizada.');
+    }
+  }
+
   function cellHtml(row, key) {
     const value = row[key];
     const kind = Array.isArray(value) ? 'json' : value === null ? 'json' : typeof value;
@@ -1133,14 +1353,7 @@
   }
 
   async function save() {
-    if (saveInFlight || current === 'home' || current === 'logs' || current === 'build') return false;
-    const invalidColor = $('#editor [data-kind="category-color"][aria-invalid="true"]');
-    if (invalidColor) {
-      invalidColor.closest('.gen').classList.add('open');
-      invalidColor.reportValidity();
-      toast('Escolha uma cor na paleta ou informe um hexadecimal válido.', 'err');
-      return false;
-    }
+    if (saveInFlight || current === 'categories' || current === 'home' || current === 'logs' || current === 'build') return false;
     const invalidJson = $$('#editor [data-kind="json"]').find((el) => el.dataset.invalid === '1');
     if (invalidJson) {
       invalidJson.focus();
@@ -1190,9 +1403,7 @@
       if (!sameView()) return false;
       loadedRevision = r.revision;
       dirty = JSON.stringify(rows) !== sentRows;
-      if (current === 'categories') {
-        categories = deepClone(rows);
-      } else if (current === 'cdns') {
+      if (current === 'cdns') {
         cdns = deepClone(rows);
       } else if (current === 'configs') {
         try {
@@ -1230,10 +1441,8 @@
       await createAppTheme();
       return;
     }
-    if (current === 'categories') {
-      rows.push({ id: nextCategoryId(), name: 'Nova categoria', color: DEFAULT_CATEGORY_COLOR, sorter: rows.length + 1, status: 'ACTIVE' });
-      $('#search').value = '';
-    } else if (current === 'cdns') {
+    if (current === 'categories') return openCategoryDialog();
+    if (current === 'cdns') {
       rows.push({ id: randomId(), name: 'Novo endpoint', value: '' });
     } else if (current === 'app_configs') {
       rows.push({ name: 'NOVO_ITEM', type: 'STRING', value: '' });
@@ -1243,10 +1452,7 @@
     dirty = true;
     render();
     const card = $(`.card.gen[data-idx="${rows.length - 1}"]`);
-    if (card) {
-      card.classList.add('open');
-      if (current === 'categories') card.scrollIntoView({ block: 'start' });
-    }
+    if (card) card.classList.add('open');
   }
 
   function randomId() {
@@ -1255,11 +1461,9 @@
   }
 
   function nextCategoryId() {
-    let id = Math.floor(Date.now() % 1000000);
-    let guard = 0;
-    while (categories.some((c) => String(c.id) === String(id)) && guard++ < 1000) {
-      id = Math.floor(Math.random() * 1000000) + 1;
-    }
+    const used = new Set(rows.map((row) => String(row.id)));
+    let id = Math.floor(Date.now() % 900000000) + 100000000;
+    while (used.has(String(id))) id++;
     return id;
   }
 
@@ -1797,7 +2001,7 @@
   }
 
   async function restore() {
-    if (current === 'logs' || current === 'build') return;
+    if (current === 'logs' || current === 'build' || (current === 'categories' && categoryBusy)) return;
     if (!confirm('Restaurar o backup (.bak) do arquivo atual?')) return;
     const loadToken = buildWatchToken;
     try {
@@ -1858,6 +2062,8 @@
   }
 
   function selectTab(file) {
+    if (current === 'categories' && categoryBusy) return;
+    if (current === 'categories' || file === 'categories') categorySelection.clear();
     if (current === 'app_configs' && editingThemeId) {
       if (dirty && !confirm('Descartar as alterações não salvas deste tema?')) return;
       editingThemeId = null;
@@ -1887,8 +2093,8 @@
     $('#import').classList.toggle('hidden', !(isConfigs || isThemeList || file === 'texts'));
     $('#import').textContent = file === 'texts' ? 'Importar JSON' : 'Importar';
     $('#add').classList.toggle('hidden', isReadonly || (isThemes && !isThemeList));
-    $('#add').textContent = isThemeList ? '+ Criar tema' : '+ Novo';
-    $('#save').classList.toggle('hidden', isReadonly || isThemeList);
+    $('#add').textContent = file === 'categories' ? '+ Nova categoria' : isThemeList ? '+ Criar tema' : '+ Novo';
+    $('#save').classList.toggle('hidden', isReadonly || isThemeList || file === 'categories');
     $('#save').innerHTML = isThemes && editingThemeId ? 'Salvar tema' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg> Salvar';
     $('#restore').classList.toggle('hidden', isReadonly || isThemes);
     load();
@@ -1986,6 +2192,11 @@
     });
 
     $('#editor').addEventListener('click', (ev) => {
+      const categoryAction = ev.target.closest('[data-category-action]');
+      if (current === 'categories' && categoryAction) {
+        handleCategoryAction(categoryAction);
+        return;
+      }
       if (ev.target.closest('[data-theme-save]')) { save(); return; }
       if (ev.target.closest('[data-theme-build]')) { selectTab('build'); return; }
       if (ev.target.closest('[data-theme-new]')) { createAppTheme(); return; }
@@ -2042,6 +2253,19 @@
     });
 
     $('#editor').addEventListener('change', async (ev) => {
+      if (current === 'categories' && ev.target.matches('[data-category-select], [data-category-select-all]')) {
+        const control = ev.target;
+        const all = control.matches('[data-category-select-all]');
+        const index = control.closest('[data-category-index]')?.dataset.categoryIndex;
+        for (const row of all ? filtered() : [rows[index]]) {
+          if (!row) continue;
+          if (control.checked) categorySelection.add(row);
+          else categorySelection.delete(row);
+        }
+        renderCategories();
+        (all ? $('[data-category-select-all]') : $(`[data-category-index="${index}"] [data-category-select]`))?.focus();
+        return;
+      }
       const input = ev.target.closest('[data-html-import]');
       const file = input && input.files && input.files[0];
       if (!input || !file) return;
@@ -2072,16 +2296,6 @@
             : el.value;
           break;
         }
-        case 'category-color':
-          val = el.value.trim();
-          if (val && !isCategoryHex(val)) {
-            el.setAttribute('aria-invalid', 'true');
-            el.setCustomValidity('Use uma cor hexadecimal, como #5B8CFF ou #5B8CFFCC.');
-            return;
-          }
-          el.removeAttribute('aria-invalid');
-          el.setCustomValidity('');
-          break;
         case 'json':
           try {
             val = JSON.parse(el.value);

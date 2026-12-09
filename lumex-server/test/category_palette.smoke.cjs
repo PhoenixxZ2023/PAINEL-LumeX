@@ -43,62 +43,133 @@ async function port(){
     const login=await context.request.post(origin+'/api/auth/login',{data:{username:'admin',password:'senha-fixture-apenas'}});
     assert.equal(login.status(),200);
     await page.goto(origin);
-    if (width < 700) await page.locator('#menuToggle').click();
-    await page.locator('#tabs details').filter({has:page.locator('[data-file="categories"]')}).locator('summary').click();
-    await page.locator('[data-file="categories"]').click();
-    const card=page.locator('.card.gen').first();
-    await card.getByRole('button',{name:'Expandir'}).click();
-    const first=card.getByRole('textbox',{name:/Cor da categoria/});
-    assert.equal(await first.inputValue(),'#145EA7CC');
-    const picker=card.locator('.category-palette');
-    const bounds=await picker.boundingBox();
-    assert(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width);
-    assert.equal(await picker.getByRole('slider',{name:'Opacidade'}).inputValue(),'204');
+    async function openCategories() {
+      if (width<700) await page.locator('#menuToggle').click();
+      const menu=page.locator('#tabs details').filter({has:page.locator('[data-file="categories"]')});
+      if(await menu.getAttribute('open')===null) await menu.locator('summary').click();
+      await menu.locator('[data-file="categories"]').click();
+    }
+    await openCategories();
+    const cards=page.locator('.category-card');
+    const first=page.getByRole('article',{name:'Original',exact:true});
+    await first.waitFor();
+    assert.equal(await cards.count(),1);
+    assert(await first.getByText('#145EA7CC',{exact:true}).isVisible());
+    assert.equal(await page.locator('#save').isVisible(),false);
+    const fresh=()=>JSON.parse(fs.readFileSync(path.join(data,'categories.json'),'utf8'));
+    const dlg=page.locator('#categoryDialog');
+    const hex=dlg.getByRole('textbox',{name:/Cor da categoria/});
+    const name=dlg.getByRole('textbox',{name:'Nome',exact:true});
+    const submit=dlg.getByRole('button',{name:'Criar categoria',exact:true});
 
-    const fresh=async()=>JSON.parse(fs.readFileSync(path.join(data,'categories.json'),'utf8'));
-    await first.fill('não é cor');
-    await page.locator('#save').click();
-    assert.equal(await first.getAttribute('aria-invalid'),'true');
-    assert.deepEqual(await fresh(),[old]);
-    await card.getByRole('button',{name:'Verde',exact:true}).click();
-    assert.equal(await first.inputValue(),'#14A678');
-    await picker.getByRole('slider',{name:'Opacidade'}).press('Home');
-    assert.equal(await first.inputValue(),'#14A67800');
-    await picker.getByRole('slider',{name:'Opacidade'}).press('End');
-    assert.equal(await first.inputValue(),'#14A678');
-    await picker.getByRole('slider',{name:'Matiz'}).press('Home');
-    assert.equal(await first.inputValue(),'#A61414');
-    const pad=picker.locator('.category-sv');
-    if (width<700) await pad.tap({position:{x:20,y:25}});
-    else await pad.click({position:{x:20,y:25}});
-    assert.notEqual(await first.inputValue(),'#A61414');
-    await first.fill('#145EA7CC');
-    assert.equal(await picker.getByRole('slider',{name:'Opacidade'}).inputValue(),'204');
+    await page.getByRole('button',{name:'+ Nova categoria',exact:true}).click();
+    await dlg.getByRole('heading',{name:'Nova categoria'}).waitFor();
+    assert.equal(await name.inputValue(),'');
+    const bounds=await dlg.boundingBox();
+    assert(bounds && bounds.x>=0 && bounds.x+bounds.width<=width);
+    assert(bounds.y>=0 && bounds.y+bounds.height<=810);
+    await name.fill('Rascunho');
+    await dlg.getByRole('button',{name:'Verde',exact:true}).click();
+    assert.equal(await hex.inputValue(),'#14A678');
+    assert.equal(await cards.count(),1);
+    assert.deepEqual(fresh(),[old]);
+    await dlg.getByRole('button',{name:'Cancelar'}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(await cards.count(),1);
+    assert.deepEqual(fresh(),[old]);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'add');
 
     await page.locator('#add').click();
-    const added=page.locator('.card.gen').last();
-    assert(await added.getByText('Nova categoria',{exact:true}).isVisible());
-    const second=added.getByRole('textbox',{name:/Cor da categoria/});
-    assert.equal(await second.inputValue(),'#5B8CFF');
-    await added.getByRole('button',{name:'Roxo',exact:true}).click();
-    assert.equal(await second.inputValue(),'#895BDB');
-    assert.equal(await card.locator('[data-kind=category-color]').inputValue(),'#145EA7CC');
-    if(process.env.LUMEX_TEST_SCREENSHOT)await added.screenshot({path:process.env.LUMEX_TEST_SCREENSHOT});
+    await name.fill('Premium');
+    await dlg.getByRole('button',{name:'Roxo',exact:true}).click();
+    assert.equal(await hex.inputValue(),'#895BDB');
+    await dlg.getByRole('slider',{name:'Opacidade'}).press('Home');
+    assert.equal(await hex.inputValue(),'#895BDB00');
+    await dlg.getByRole('slider',{name:'Opacidade'}).press('End');
+    const pad=dlg.locator('.category-sv');
+    if (width<700) await pad.tap({position:{x:20,y:25}});
+    else await pad.click({position:{x:20,y:25}});
+    assert.notEqual(await hex.inputValue(),'#895BDB');
+    await hex.fill('não é cor');
+    await submit.click();
+    assert.equal(await hex.getAttribute('aria-invalid'),'true');
+    assert.deepEqual(fresh(),[old]);
+    await hex.fill('#EB11FF80');
+    assert.equal(await dlg.getByRole('slider',{name:'Opacidade'}).inputValue(),'128');
+    if(process.env.LUMEX_TEST_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_TEST_SCREENSHOT});
 
-    await page.locator('#save').click();
-    await page.getByText(/Salvo no servidor: 2 itens/).waitFor();
-    assert.deepEqual((await fresh()).map(({name,color})=>({name,color})),[
-      {name:'Original',color:'#145EA7CC'},{name:'Nova categoria',color:'#895BDB'},
-    ]);
+    // An unsuccessful save must keep the modal and draft, without touching the list.
+    await page.route('**/api/categories', async (route) => {
+      if (route.request().method()==='PUT') {
+        assert.equal(fresh().length,1);
+        await route.fulfill({status:500,json:{error:'falha simulada'}});
+      } else await route.continue();
+    });
+    await submit.click();
+    await dlg.getByRole('alert').getByText(/falha simulada/).waitFor();
+    assert.equal(await name.inputValue(),'Premium');
+    assert.equal(await cards.count(),1);
+    assert.deepEqual(fresh(),[old]);
+    await page.unroute('**/api/categories');
+    await submit.click();
+    await dlg.waitFor({state:'hidden'});
+    const premium=page.getByRole('article',{name:'Premium',exact:true});
+    await premium.waitFor();
+    if(process.env.LUMEX_TEST_LIST_SCREENSHOT)await page.screenshot({path:process.env.LUMEX_TEST_LIST_SCREENSHOT});
+    assert.equal(fresh().length,2);
+    assert(await premium.getByText('#EB11FF80',{exact:true}).isVisible());
+    assert.equal(fresh()[1].color,'#EB11FF80');
+    assert.equal(fresh()[1].sorter,2);
+
+    await premium.getByRole('button',{name:'Editar Premium'}).click();
+    await hex.fill('#145EA7CC');
+    await dlg.getByRole('combobox',{name:'Status'}).selectOption('INACTIVE');
+    await dlg.getByRole('button',{name:'Salvar categoria'}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(await premium.getByRole('switch').getAttribute('aria-checked'),'false');
+    assert.equal(fresh()[1].color,'#145EA7CC');
+    await premium.getByRole('switch').click();
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Ativar Premium"]')?.getAttribute('aria-checked')==='true');
+
+    await premium.getByRole('button',{name:'Subir Premium'}).click();
+    await page.waitForFunction(()=>document.querySelector('.category-card h3')?.textContent==='Premium');
+    assert.deepEqual(fresh().map(r=>[r.name,r.sorter]),[['Premium',1],['Original',2]]);
+    await page.getByRole('checkbox',{name:/Selecionar tudo/}).check();
+    await page.getByRole('button',{name:'Desativar',exact:true}).click();
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.category-card [role="switch"]')).every(x=>x.getAttribute('aria-checked')==='false'));
+    assert(fresh().every(r=>r.status==='INACTIVE'));
+
     await page.reload();
-    if (width<700) await page.locator('#menuToggle').click();
-    const menu=page.locator('#tabs details').filter({has:page.locator('[data-file="categories"]')});
-    if(await menu.getAttribute('open')===null) await menu.locator('summary').click();
-    await menu.locator('[data-file="categories"]').click();
-    await page.locator('.card.gen').last().getByRole('button',{name:'Expandir'}).click();
-    assert.equal(await second.inputValue(),'#895BDB');
+    await openCategories();
+    await premium.waitFor();
+    assert.equal(await premium.getByRole('switch').getAttribute('aria-checked'),'false');
+    page.once('dialog',dialog=>dialog.dismiss());
+    await premium.getByRole('button',{name:'Excluir Premium'}).click();
+    assert.equal(fresh().length,2);
+    page.once('dialog',dialog=>dialog.accept());
+    await premium.getByRole('button',{name:'Excluir Premium'}).click();
+    await premium.waitFor({state:'hidden'});
+    assert.deepEqual(fresh().map(r=>r.name),['Original']);
+    // A stale panel must not overwrite a category from a parallel session.
+    const parallel=await context.request.get(origin+'/api/categories');
+    const snapshot=await parallel.json();
+    const update=await context.request.put(origin+'/api/categories',{
+      headers:{'If-Match':'"'+snapshot.revision+'"'},
+      data:{data:[{...snapshot.data[0],name:'Atualizada por outra sessão'}]},
+    });
+    assert.equal(update.status(),200);
+    await page.locator('#add').click();
+    await name.fill('Rascunho após conflito');
+    await submit.click();
+    await dlg.getByText(/Outra sessão alterou/).waitFor();
+    assert.equal(await name.inputValue(),'Rascunho após conflito');
+    assert.deepEqual(fresh().map(r=>r.name),['Atualizada por outra sessão']);
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({state:'hidden'});
+    await page.locator('#reload').click();
+    await page.getByRole('article',{name:'Atualizada por outra sessão',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
-    console.log('Paleta: edição, nova categoria, opacidade, teclado, persistência e largura '+width+' passaram no Chromium.');
+    console.log('Categorias: janela, cancelar, salvar, paleta, edição, ordem, seleção e exclusão verificadas em '+width+' px.');
   }finally{
     if(browser)await browser.close();
     child.kill();
