@@ -196,7 +196,7 @@ def normalize_resource_items(decompiled: Path) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Aplica patch de endpoint e certificados no DTunnel APK")
+    parser = argparse.ArgumentParser(description="Configura o endpoint e os certificados do APK base legado")
     parser.add_argument("--decompiled", required=True, type=Path)
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", required=True, type=int)

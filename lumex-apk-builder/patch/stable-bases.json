@@ -1,4 +1,9 @@
 {
+  "5.0.29": {
+    "sha256": "ee5ada72e5a5486df870082e01ac54c0a462958cdca0ded5ebf4c40854823ef2",
+    "label": "VPN 5.0.29 (Atalhos LumeX)",
+    "bytes": 76233780
+  },
   "5.0.28": {
     "sha256": "a19b617ddf69e37cb62ed93db7efd69dfb0a7083cf2052ffd5ea594b9bec9634",
     "label": "VPN 5.0.28 (Latencia TCP)",

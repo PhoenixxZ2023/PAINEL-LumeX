@@ -102,11 +102,11 @@ alterações que deseja manter antes de atualizar a tela e reaplicá-las.
 
 ### Opção 1: Direto pelo Painel Web (na própria VPS)
 1. Em uma instalação nova, escolha **S** quando a opção **01** oferecer o ambiente de Build APK. Se o LumeX já estiver instalado, use **`lumex` → 14 — Configurar Build APK**. Não reinstale o painel só para adicionar o compilador.
-2. Informe o caminho do APK base se ele já estiver na VPS (por exemplo, se você o enviou a uma pasta do DTunnel antigo), ou envie a base para a pasta `apk/` indicada pelo configurador. O diretório padrão é `/var/lib/lumex/apk-build/lumex-apk-builder/apk/`. O configurador não sobrescreve uma base existente.
+2. Informe o caminho do APK base se ele já estiver na VPS (por exemplo, em `/root/apk-build/`), ou envie a base para a pasta `apk/` indicada pelo configurador. O diretório padrão é `/var/lib/lumex/apk-build/lumex-apk-builder/apk/`. O configurador não sobrescreve uma base existente.
 3. Se ainda não houver senha de assinatura, configure-a no terminal; a entrada fica oculta. Se a keystore já existir, use a senha original. Guarde a senha e faça backup privado da keystore para assinar atualizações futuras.
 4. No painel web, abra **Build APK → Atualizar**. A tela indica separadamente se falta o compilador, a base ou a configuração da assinatura. Clique em **Gerar APK agora** quando todos os requisitos estiverem prontos.
 
-O setup do build não importa automaticamente arquivos do DTunnel antigo, nem edita perfis, temas ou certificados do servidor.
+A configuração do Build APK não importa arquivos de instalações anteriores nem altera perfis, temas ou certificados do servidor.
 
 Cada build feito no painel guarda seu próprio APK: um link de download não passa
 a entregar o arquivo de uma compilação nova. A compilação web tem limite de
