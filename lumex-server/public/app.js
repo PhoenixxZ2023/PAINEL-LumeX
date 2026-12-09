@@ -176,6 +176,11 @@
   function filtered() {
     const q = $('#search').value.trim().toLowerCase();
     if (current === 'configs') return rows.filter((row) => connectionMatches(row, q));
+    if (current === 'categories') {
+      const status = $('#categoryStatus').value;
+      return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(q)
+        && (!status || (status === 'active') === categoryActive(row)));
+    }
     if (!q) return rows;
     return rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
   }
@@ -1234,10 +1239,16 @@
     const matching = new Set(filtered());
     const visible = ordered.filter((row) => matching.has(row));
     const root = $('#editor');
+    const active = rows.filter(categoryActive).length;
+    const inactive = rows.length - active;
+    $('#categoryTotal').textContent = rows.length + (rows.length === 1 ? ' categoria' : ' categorias');
+    $('#categoryActive').textContent = active + (active === 1 ? ' ativa' : ' ativas');
+    $('#categoryInactive').textContent = inactive + (inactive === 1 ? ' desativada' : ' desativadas');
+    const frame = '<section class="connection-list-frame" aria-label="Lista de categorias"><h2>Lista de categorias <span class="chip">' + visible.length + '</span></h2>';
     if (!visible.length) {
-      root.innerHTML = rows.length
-        ? emptyState('Nada encontrado', 'Ajuste o filtro para ver as categorias.', false)
-        : emptyState('Nenhuma categoria', 'Use “Nova categoria” para adicionar a primeira.');
+      root.innerHTML = frame + (rows.length
+        ? emptyState('Nada encontrado', 'Ajuste a busca ou selecione outro status.', false)
+        : emptyState('Nenhuma categoria', 'Use “Nova categoria” para adicionar a primeira.')) + '</section>';
       return;
     }
     const count = visible.filter((row) => categorySelection.has(row)).length;
@@ -1246,7 +1257,7 @@
     const orders = new Map(ordered.map((row, index) => [row, index]));
     const moveDisabled = matching.size !== rows.length;
     const title = moveDisabled ? 'Limpe o filtro para alterar a ordem' : 'Alterar ordem';
-    root.innerHTML = `<div class="category-toolbar">
+    root.innerHTML = frame + `<div class="category-toolbar">
       <label><input type="checkbox" data-category-select-all ${checked ? 'checked' : ''} ${disabled}>
         <span>Selecionar tudo <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
       <div class="category-bulk" ${count ? '' : 'hidden'}>
@@ -1279,7 +1290,7 @@
           </div>
         </div>
       </article>`;
-    }).join('')}</div>`;
+    }).join('')}</div></section>`;
     $('[data-category-select-all]', root).indeterminate = count > 0 && !checked;
   }
 
@@ -1303,7 +1314,11 @@
       rows = next;
       categories = deepClone(rows);
       categorySelection.clear();
-      if (clearFilter) $('#search').value = '';
+      if (clearFilter) {
+        $('#search').value = '';
+        const filter = $('#categoryStatus');
+        if (filter.value && (filter.value === 'active') !== categoryActive(next[next.length - 1])) filter.value = '';
+      }
       success = true;
       if (form) dialog.close();
       toast(message, 'ok');
@@ -2188,8 +2203,12 @@
     if (current === 'configs' || file === 'configs') connectionSelection.clear();
     current = file;
     $('.toolbar').classList.toggle('connection-toolbar', file === 'configs');
+    $('.toolbar').classList.toggle('category-overview', file === 'categories');
+    $('#categoryGuide').classList.toggle('hidden', file !== 'categories');
+    $('#categoryStatus').value = '';
+    $('#categoryActions').open = false;
     $('#connectionGuide').classList.toggle('hidden', file !== 'configs');
-    $('#search').placeholder = file === 'configs' ? 'Pesquisar por nome' : 'Filtrar itens…';
+    $('#search').placeholder = file === 'configs' ? 'Pesquisar por nome' : file === 'categories' ? 'Pesquisar categorias' : 'Filtrar itens…';
     for (const id of ['#connStatus', '#connCategory', '#connMode']) $(id).value = '';
     $('#connFilters').open = false;
     $('#connActions').open = false;
@@ -2303,12 +2322,17 @@
       for (const id of ['#connStatus', '#connCategory', '#connMode']) $(id).value = '';
       renderConfigs();
     });
-    $('#connActions').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-conn-tool]');
-      if (!button || current !== 'configs') return;
-      $('#connActions').open = false;
-      $('#' + button.dataset.connTool).click();
+    $('#categoryStatus').addEventListener('change', () => {
+      if (current === 'categories') renderCategories();
     });
+    for (const [section, menu] of [['configs', '#connActions'], ['categories', '#categoryActions']]) {
+      $(menu).addEventListener('click', (event) => {
+        const button = event.target.closest('[data-conn-tool]');
+        if (!button || current !== section) return;
+        $(menu).open = false;
+        $('#' + button.dataset.connTool).click();
+      });
+    }
     $('#changePass').addEventListener('click', openPasswordModal);
     $('#passClose').addEventListener('click', closePasswordModal);
     $('#passCancel').addEventListener('click', closePasswordModal);
