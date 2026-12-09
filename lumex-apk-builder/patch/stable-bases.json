@@ -1,4 +1,9 @@
 {
+  "5.0.28": {
+    "sha256": "a19b617ddf69e37cb62ed93db7efd69dfb0a7083cf2052ffd5ea594b9bec9634",
+    "label": "VPN 5.0.28 (Latencia TCP)",
+    "bytes": 79551196
+  },
   "5.0.27": {
     "sha256": "7343e3f468f9ed5ec62e2a5e09a41bd6860c2eab54b7e11212a036a48888c870",
     "label": "VPN 5.0.27 (Botao Conectando)",

@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.28 com latência TCP', env: 'LUMEX_TEST_APK_528', name: 'LumeX-VPN-5.0.28.apk',
+    build: /Preparando LumeX VPN 5\.0\.28/, version: '5.0.28', optimizedLauncher: true, dualEngines: true,
+  },
+  {
     title: 'base 5.0.27 com retorno imediato no botão VPN', env: 'LUMEX_TEST_APK_527', name: 'LumeX-VPN-5.0.27.apk',
     build: /Preparando LumeX VPN 5\.0\.27/, version: '5.0.27', optimizedLauncher: true, dualEngines: true,
   },
@@ -169,8 +173,8 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const { appRoot, builderDir, certsDir, keysDir, dataDir, signKey, ca, reply, installedBase } = fixture(root, base, variant.name);
   const sampleTexts = [{ label: 'LBL_BTN_START', text: 'Iniciar teste' },
-    ...(['5.0.24', '5.0.25', '5.0.26', '5.0.27'].includes(variant.version) ? [{ label: 'LBL_STATE_CONNECTED', text: 'Conexão ativa' }] : [])];
-  if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27'].includes(variant.version)) fs.writeFileSync(path.join(dataDir, 'texts.json'), JSON.stringify(sampleTexts));
+    ...(['5.0.24', '5.0.25', '5.0.26', '5.0.27', '5.0.28'].includes(variant.version) ? [{ label: 'LBL_STATE_CONNECTED', text: 'Conexão ativa' }] : [])];
+  if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27', '5.0.28'].includes(variant.version)) fs.writeFileSync(path.join(dataDir, 'texts.json'), JSON.stringify(sampleTexts));
   if (!variant.pin) {
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
@@ -302,7 +306,7 @@ with ZipFile(sys.argv[1]) as z:
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
-  if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27'].includes(variant.version)) assert.deepEqual(JSON.parse(bundle.data).texts, sampleTexts);
+  if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27', '5.0.28'].includes(variant.version)) assert.deepEqual(JSON.parse(bundle.data).texts, sampleTexts);
   if (variant.version === '5.0.12' && process.env.LUMEX_TEST_APK_508) {
     // Retire a base recente numa VPS de teste e gere um APK diferente na mesma sessão.
     // O primeiro link deve continuar entregando exatamente seu arquivo original.
