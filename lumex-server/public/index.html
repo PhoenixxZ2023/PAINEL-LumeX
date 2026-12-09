@@ -6,12 +6,12 @@
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
   <script src="/appearance.js?v=1"></script>
-  <link rel="stylesheet" href="/style.css?v=category-responsive">
+  <link rel="stylesheet" href="/style.css?v=sidebar-toggle">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
   <div class="app">
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <img src="/lumex-sidebar-lx.svg" width="42" height="42" alt="">
@@ -79,8 +79,8 @@
 
     <div class="workspace">
       <header class="topbar">
-        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path class="menu-bars" d="M4 6h16M4 12h16M4 18h16"/><path class="menu-close" d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
         <div class="page-heading">
           <span class="eyebrow">PAINEL DE CONTROLE</span>
@@ -225,7 +225,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=category-responsive"></script>
+  <script src="/app.js?v=sidebar-toggle"></script>
 </body>
 </html>
 
