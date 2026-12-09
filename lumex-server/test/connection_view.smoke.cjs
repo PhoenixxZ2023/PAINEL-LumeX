@@ -83,6 +83,10 @@ async function port(){
     await page.locator('#connActions summary').click();
     await page.locator('#add').click();
     await page.getByText('Cadastre uma nova conexão.').waitFor();
+    await page.locator('#modeCurrent').click();
+    for (const transport of ['TCP', 'BHTTP', 'XHTTP']) {
+      assert(await page.getByRole('option', {name: 'LXTUNNEL · ' + transport, exact: true}).isVisible());
+    }
     await page.locator('#mClose').click();
 
     const search=page.getByPlaceholder('Pesquisar por nome');

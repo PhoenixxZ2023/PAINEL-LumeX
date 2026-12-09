@@ -147,9 +147,9 @@ MODES.SSH_HCR2 = {
 const btunModes = [
   ['SSH_BHTTP', 'SSH BHTTP', 'Use a porta do serviço BHTTP que encaminha para o SSH.'],
   ['SSH_XHTTP', 'SSH XHTTP', 'Informe o Host HTTP do perfil, o proxy TLS e o SNI do certificado.'],
-  ['DTPROTO_TCP', 'DTPROTO · TCP', 'Use o servidor do protocolo BTUN. O SNI ativa TLS quando configurado.'],
-  ['DTPROTO_BHTTP', 'DTPROTO · BHTTP', 'Use a porta BHTTP que encaminha para o núcleo BTUN.'],
-  ['DTPROTO_XHTTP', 'DTPROTO · XHTTP', 'O proxy XHTTP deve encaminhar o Host HTTP ao núcleo BTUN.'],
+  ['DTPROTO_TCP', 'LXTUNNEL · TCP', 'Use o servidor do protocolo BTUN. O SNI ativa TLS quando configurado.'],
+  ['DTPROTO_BHTTP', 'LXTUNNEL · BHTTP', 'Use a porta BHTTP que encaminha para o núcleo BTUN.'],
+  ['DTPROTO_XHTTP', 'LXTUNNEL · XHTTP', 'O proxy XHTTP deve encaminhar o Host HTTP ao núcleo BTUN.'],
 ];
 for (const [mode, label, hint] of btunModes) {
   const ssh = mode.startsWith('SSH_');
