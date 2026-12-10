@@ -150,6 +150,10 @@ function mobileProfiles(call) {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
     if (mode === 'SSH_HCR2') return capabilities.has('ssh-hcr2');
+    if (mode === 'SSH_HCR_TURBO') {
+      const host = String(c.server?.host || c.host || c.server_host || '').trim();
+      return capabilities.has('ssh-hcr-turbo-lab') && ['127.0.0.1', '10.0.2.2'].includes(host);
+    }
     if (mode === 'SSH_BHTTP2') return capabilities.has('ssh-bhttp2');
     return true;
   }).map(normalizeConfigForApp);
@@ -157,7 +161,7 @@ function mobileProfiles(call) {
 
 function normalizeConfigForApp(c) {
   const out = { ...c };
-  if (['SSH_HCR2', 'SSH_BHTTP2'].includes(String(out.mode || out.type || '').trim().toUpperCase())) {
+  if (['SSH_HCR2', 'SSH_BHTTP2', 'SSH_HCR_TURBO'].includes(String(out.mode || out.type || '').trim().toUpperCase())) {
     // These accounts are entered on the device; do not publish stale credentials
     // when an existing profile is converted by an admin.
     for (const key of ['auth', 'username', 'password']) delete out[key];

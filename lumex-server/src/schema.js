@@ -144,6 +144,19 @@ MODES.SSH_HCR2 = {
     ['Rede e aparência', EXTRA_FIELDS],
   ],
 };
+MODES.SSH_HCR_TURBO = {
+  label: 'SSH HCR TURBO (Laboratório)',
+  hint: 'Exige uma build de teste compatível. Use loopback ou o endereço do host do emulador, e configure o fingerprint do SSH.',
+  groups: [
+    ['Identificação', COMMON_BASE],
+    ['Servidor local', [
+      { ...SERVER_FIELDS[0], l: 'IP local do HCR TURBO', h: '10.0.2.2' },
+      { ...SERVER_FIELDS[1], l: 'Porta do HCR TURBO', h: '18880' },
+    ]],
+    ['Chave do servidor SSH', [SSH_KEY]],
+    ['Rede e aparência', EXTRA_FIELDS],
+  ],
+};
 MODES.SSH_BHTTP2 = {
   label: 'SSH BHTTP v2',
   hint: 'Use um serviço BTUN com BHTTP v2 nativo. SuperFlash 2.4.1/BHP1 permanece em SSH BHTTP. Preencha a porta do serviço e o fingerprint SSH. APKs antigos não recebem este perfil.',

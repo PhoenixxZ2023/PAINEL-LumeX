@@ -135,6 +135,8 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
     { id: 'hcr', name: 'HCR', mode: 'SSH_HCR2', status: 'ACTIVE', hcr_transport: 'plain', auth: { username: 'fixture', password: 'not-for-sync' } },
     { id: 'bhttp1', name: 'BHTTP', mode: 'SSH_BHTTP', status: 'ACTIVE' },
     { id: 'bhttp2', name: 'BHTTP v2', mode: 'SSH_BHTTP2', status: 'ACTIVE', username: 'fixture', password: 'not-for-sync' },
+    { id: 'turbo', name: 'HCR TURBO local', mode: 'SSH_HCR_TURBO', status: 'ACTIVE', server: { host: '10.0.2.2', port: 18880 }, auth: { username: 'fixture', password: 'not-for-sync' } },
+    { id: 'turbo-public', name: 'HCR TURBO externo', mode: 'SSH_HCR_TURBO', status: 'ACTIVE', server: { host: '192.0.2.1', port: 18880 } },
     { id: 'off2', name: 'BHTTP v2 inativo', type: 'SSH_BHTTP2', status: 'INACTIVE' },
     { id: 'off', name: 'HCR inativo', type: 'SSH_HCR2', status: 'INACTIVE' },
   ]));
@@ -170,6 +172,8 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
     assert.deepEqual(await get(method, 'other, ssh-hcr2'), ['legacy', 'hcr', 'bhttp1']);
     assert.deepEqual(await get(method, 'ssh-bhttp2'), ['legacy', 'bhttp1', 'bhttp2']);
     assert.deepEqual(await get(method, 'ssh-hcr2, ssh-bhttp2'), ['legacy', 'hcr', 'bhttp1', 'bhttp2']);
+    assert.deepEqual(await get(method, 'ssh-hcr-turbo-lab'), ['legacy', 'bhttp1', 'turbo']);
+    assert.deepEqual(await get(method, 'ssh-hcr2, ssh-bhttp2, ssh-hcr-turbo-lab'), ['legacy', 'hcr', 'bhttp1', 'bhttp2', 'turbo']);
   }
   assert.equal(require('../src/schema').modes.SSH_HCR2.label, 'SSH HCR 2.0');
   assert.equal(require('../src/schema').modes.SSH_BHTTP2.label, 'SSH BHTTP v2');
