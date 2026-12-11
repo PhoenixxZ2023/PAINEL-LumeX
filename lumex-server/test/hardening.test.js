@@ -137,6 +137,8 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
     { id: 'bhttp2', name: 'BHTTP v2', mode: 'SSH_BHTTP2', status: 'ACTIVE', username: 'fixture', password: 'not-for-sync' },
     { id: 'turbo', name: 'HCR TURBO local', mode: 'SSH_HCR_TURBO', status: 'ACTIVE', server: { host: '10.0.2.2', port: 18880 }, auth: { username: 'fixture', password: 'not-for-sync' } },
     { id: 'turbo-public', name: 'HCR TURBO externo', mode: 'SSH_HCR_TURBO', status: 'ACTIVE', server: { host: '192.0.2.1', port: 18880 } },
+    { id: 'game', name: 'HCR GAME', mode: ' ssh_hcr_game ', status: 'ACTIVE', server: { host: 'vpn.example.test', port: 80 }, hcr_transport: 'plain', ssh_host_key_algorithm: 'ecdsa', ssh_fingerprint: 'SHA256:' + 'A'.repeat(43), udp_port: 0, auth: { username: 'fixture', password: 'not-for-sync' } },
+    { id: 'game-off', name: 'HCR GAME inativo', mode: 'SSH_HCR_GAME', status: 'INACTIVE', server: { host: 'vpn.example.test', port: 80 } },
     { id: 'off2', name: 'BHTTP v2 inativo', type: 'SSH_BHTTP2', status: 'INACTIVE' },
     { id: 'off', name: 'HCR inativo', type: 'SSH_HCR2', status: 'INACTIVE' },
   ]));
@@ -160,7 +162,16 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
           assert.ok(verify('sha256', data, publicKey, Buffer.from(sig, 'base64')), 'invalid signature');
           assert.ok(!data.includes('not-for-sync'));
           const parsed = JSON.parse(data);
-          resolve((parsed.profiles || parsed).map(x => x.id));
+          const profiles = parsed.profiles || parsed;
+          const game = profiles.find(x => x.id === 'game');
+          if (game) {
+            assert.equal(game.mode, 'SSH_HCR_GAME');
+            assert.deepEqual(game.server, { host: 'vpn.example.test', port: 80 });
+            assert.equal(game.ssh_host_key_algorithm, 'ecdsa');
+            assert.equal(game.udp_port, 0);
+            assert.equal(game.auth, undefined);
+          }
+          resolve(profiles.map(x => x.id));
         } catch (err) { reject(err); }
       });
       call.on('metadata', headers => { [sig] = headers.get('x-reply-sig'); });
@@ -173,8 +184,26 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
     assert.deepEqual(await get(method, 'ssh-bhttp2'), ['legacy', 'bhttp1', 'bhttp2']);
     assert.deepEqual(await get(method, 'ssh-hcr2, ssh-bhttp2'), ['legacy', 'hcr', 'bhttp1', 'bhttp2']);
     assert.deepEqual(await get(method, 'ssh-hcr-turbo-lab'), ['legacy', 'bhttp1', 'turbo']);
+    assert.deepEqual(await get(method, 'ssh-hcr-game'), ['legacy', 'bhttp1', 'game']);
+    assert.deepEqual(await get(method, 'ssh-hcr2,ssh-hcr-game'), ['legacy', 'hcr', 'bhttp1', 'game']);
     assert.deepEqual(await get(method, 'ssh-hcr2, ssh-bhttp2, ssh-hcr-turbo-lab'), ['legacy', 'hcr', 'bhttp1', 'bhttp2', 'turbo']);
   }
   assert.equal(require('../src/schema').modes.SSH_HCR2.label, 'SSH HCR 2.0');
   assert.equal(require('../src/schema').modes.SSH_BHTTP2.label, 'SSH BHTTP v2');
+});
+
+
+test('HCR GAME aparece no seletor e valida host, porta, chave e transporte sem alterar HCR 2.0', () => {
+  const { modes } = require('../src/schema');
+  const { validateRows } = require('../src/json_store');
+  assert.equal(modes.SSH_HCR_GAME.label, 'HCR GAME');
+  assert.equal(modes.SSH_HCR2.label, 'SSH HCR 2.0');
+  const profile = { mode: 'SSH_HCR_GAME', server: { host: 'vpn.example.test', port: 80 },
+    ssh_fingerprint: 'SHA256:' + 'A'.repeat(43), ssh_host_key_algorithm: 'ecdsa', hcr_transport: 'plain', udp_port: 0 };
+  assert.doesNotThrow(() => validateRows('configs', [profile, { mode: 'SSH_HCR2' }]));
+  for (const [key, invalid] of [
+    ['ssh_fingerprint', ''], ['ssh_host_key_algorithm', 'other'], ['hcr_transport', 'insecure'],
+    ['udp_port', -1], ['server', { host: 'https://vpn.example.test', port: 80 }],
+    ['server', { host: 'vpn.example.test', port: 0 }],
+  ]) assert.throws(() => validateRows('configs', [{...profile, [key]: invalid}]), /inválido/);
 });

@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.37 com HCR GAME', env: 'LUMEX_TEST_APK_537', name: 'LumeX-VPN-5.0.37.apk',
+    build: /Preparando LumeX VPN 5\.0\.37/, version: '5.0.37', optimizedLauncher: true, dualEngines: true, hcrGame: true,
+  },
+  {
     title: 'base 5.0.33 com SSH BHTTP v2 nativo', env: 'LUMEX_TEST_APK_533', name: 'LumeX-VPN-5.0.33.apk',
     build: /Preparando LumeX VPN 5\.0\.33/, version: '5.0.33', optimizedLauncher: true, dualEngines: true,
   },
@@ -239,9 +243,25 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   async function request(route, options = {}) {
-    const response = await fetch(url + route, { ...options, headers: { Cookie: cookie } });
+    const response = await fetch(url + route, { ...options, headers: { Cookie: cookie, ...options.headers } });
     assert.equal(response.status, 200, `HTTP ${response.status} em ${route}`);
     return response;
+  }
+
+  if (variant.hcrGame) {
+    const current = await (await request('/api/configs')).json();
+    const game = { id: 2, name: 'HCR GAME E2E', mode: 'SSH_HCR_GAME', status: 'ACTIVE',
+      server: { host: 'relay.example.test', port: 80 }, hcr_transport: 'plain',
+      ssh_host_key_algorithm: 'ecdsa', ssh_fingerprint: 'SHA256:' + 'A'.repeat(43), udp_port: 0 };
+    await request('/api/configs', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
+      body: JSON.stringify({ data: [...current.data, game] }),
+    });
+    const exported = await (await request('/api/configs/export?formato=api')).json();
+    assert.equal(exported[1].server.port, 80);
+    assert.equal(exported[1].ssh_host_key_algorithm, 'ecdsa');
+    assert.equal(exported[1].udp_port, 0);
+    assert.equal(exported[1].auth, undefined);
   }
 
   const info = await (await request('/api/build-info')).json();
@@ -291,6 +311,14 @@ with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
             assert signed.read(lib) == original.read(lib), lib
 `, base, apk);
   }
+  if (variant.hcrGame) run('python3', '-c', `
+import sys
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
+    for abi in ('arm64-v8a', 'armeabi-v7a'):
+        lib = f'lib/{abi}/liblumexhcrcustom.so'
+        assert signed.read(lib) == original.read(lib), lib
+`, base, apk);
   const extracted = JSON.parse(run('python3', '-c', `
 import json, sys
 from zipfile import ZipFile
@@ -313,7 +341,9 @@ with ZipFile(sys.argv[1]) as z:
   t.after(() => client.close());
   const { bundle, sig } = await new Promise((resolve, reject) => {
     let md;
-    const call = client.getMobileBundle({}, { deadline: new Date(Date.now() + 10_000) }, (error, bundle) => {
+    const metadata = new grpc.Metadata();
+    if (variant.hcrGame) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game');
+    const call = client.getMobileBundle({}, metadata, { deadline: new Date(Date.now() + 10_000) }, (error, bundle) => {
       if (error) return reject(error);
       resolve({ bundle, sig: md?.get('x-reply-sig')[0] });
     });
@@ -326,6 +356,12 @@ with ZipFile(sys.argv[1]) as z:
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
+  if (variant.hcrGame) {
+    const profile = JSON.parse(bundle.data).profiles[1];
+    assert.equal(profile.mode, 'SSH_HCR_GAME');
+    assert.deepEqual(profile.server, { host: 'relay.example.test', port: 80 });
+    assert.equal(profile.auth, undefined);
+  }
   if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27', '5.0.28', '5.0.29', '5.0.30', '5.0.31', '5.0.32', '5.0.33'].includes(variant.version)) assert.deepEqual(JSON.parse(bundle.data).texts, sampleTexts);
   if (variant.version === '5.0.12' && process.env.LUMEX_TEST_APK_508) {
     // Retire a base recente numa VPS de teste e gere um APK diferente na mesma sessão.

@@ -107,6 +107,21 @@ function validateRows(resource, rows) {
         const legacyId = name === 'category' && typeof value === 'number';
         if (value != null && !isRecord(value) && typeof value !== 'string' && !legacyId) badField(name);
       }
+      if (String(row.mode || row.type || '').trim().toUpperCase() === 'SSH_HCR_GAME') {
+        const host = row.server?.host ?? row.server_host ?? row.host;
+        const port = row.server?.port ?? row.server_port ?? row.port;
+        if (typeof host !== 'string' || host.trim().length > 253 ||
+            !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(host.trim())) badField('server.host');
+        const validPort = (value, min) =>
+          ['string', 'number'].includes(typeof value) && /^\d{1,5}$/.test(String(value)) &&
+          Number(value) >= min && Number(value) <= 65535;
+        if (!validPort(port, 1)) badField('server.port');
+        if (typeof row.ssh_fingerprint !== 'string' ||
+            !/^SHA256:[A-Za-z0-9+/]{43}$/.test(row.ssh_fingerprint.trim())) badField('ssh_fingerprint');
+        if (!['plain', 'tls'].includes(row.hcr_transport ?? 'plain')) badField('hcr_transport');
+        if (!['', 'ecdsa', 'ed25519', 'rsa'].includes(row.ssh_host_key_algorithm ?? '')) badField('ssh_host_key_algorithm');
+        if (row.udp_port != null && !validPort(row.udp_port, 0)) badField('udp_port');
+      }
       for (const key of ['server', 'proxy']) {
         if (!isRecord(row[key])) continue;
         const { host, port } = row[key];
