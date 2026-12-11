@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.38 com reconexão SSH BHTTP', env: 'LUMEX_TEST_APK_538', name: 'LumeX-VPN-5.0.38.apk',
+    build: /Preparando LumeX VPN 5\.0\.38/, version: '5.0.38', optimizedLauncher: true, dualEngines: true, hcrGame: true,
+  },
+  {
     title: 'base 5.0.37 com HCR GAME', env: 'LUMEX_TEST_APK_537', name: 'LumeX-VPN-5.0.37.apk',
     build: /Preparando LumeX VPN 5\.0\.37/, version: '5.0.37', optimizedLauncher: true, dualEngines: true, hcrGame: true,
   },
