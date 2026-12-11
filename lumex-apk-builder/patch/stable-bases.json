@@ -1,4 +1,9 @@
 {
+  "5.0.38": {
+    "sha256": "291766878e392f5fa2c3f4f369d733e9314dbd67f30f4bf617b5f8a3af593d9a",
+    "label": "VPN 5.0.38 (Reconexão SSH BHTTP)",
+    "bytes": 80285330
+  },
   "5.0.37": {
     "sha256": "f43b1040176d2d07206e223844e631c1e0f39d7de806d5f546c23c900ec6c359",
     "label": "VPN 5.0.37 (HCR GAME)",
@@ -66,7 +71,7 @@
   },
   "5.0.21": {
     "sha256": "6094e3ec09dd95238be9ce5d2e6d8ff4065e34a17b8c15b95467803721a3f176",
-    "label": "VPN 5.0.21 (DNS por TCP no t\u00fanel SSH)",
+    "label": "VPN 5.0.21 (DNS por TCP no túnel SSH)",
     "bytes": 79535536
   },
   "5.0.20": {
@@ -81,12 +86,12 @@
   },
   "5.0.18": {
     "sha256": "9d6fb2484560750f62eace8cddca8da3ebbc2ff4c2d2bfc55a0faf787d4b3653",
-    "label": "VPN 5.0.18 (login lembrado ap\u00f3s conex\u00e3o bem-sucedida)",
+    "label": "VPN 5.0.18 (login lembrado após conexão bem-sucedida)",
     "bytes": 79349604
   },
   "5.0.17": {
     "sha256": "9f5315d04f3f032f62445c707e0d80e23197f245da69275d96819b7991c18228",
-    "label": "VPN 5.0.17 (login local e cron\u00f4metro nos dois cart\u00f5es)",
+    "label": "VPN 5.0.17 (login local e cronômetro nos dois cartões)",
     "bytes": 79348704
   },
   "5.0.16": {
@@ -96,12 +101,12 @@
   },
   "5.0.15": {
     "sha256": "d5dede30ee85d3f83157a359019fca374e45072ec8a08f652590a18efad09066",
-    "label": "VPN 5.0.15 (desconex\u00e3o, notifica\u00e7\u00f5es e credenciais)",
+    "label": "VPN 5.0.15 (desconexão, notificações e credenciais)",
     "bytes": 79337836
   },
   "5.0.14": {
     "sha256": "dbcddfa2c3482bfb565db0300cf6d9c4a30e3815ab2f846d50256d4c35f5369e",
-    "label": "VPN 5.0.14 (notifica\u00e7\u00e3o e controles)",
+    "label": "VPN 5.0.14 (notificação e controles)",
     "bytes": 79327616
   },
   "5.0.12": {
@@ -111,12 +116,12 @@
   },
   "5.0.11": {
     "sha256": "177c6d8d10e866e7f34135cace226685566abd2c9c97321b6436cf146980ae67",
-    "label": "VPN 5.0.11 (Registros tem\u00e1ticos)",
+    "label": "VPN 5.0.11 (Registros temáticos)",
     "bytes": 81053677
   },
   "5.0.10": {
     "sha256": "34ebe144fb0330c7336e28e0c3e51583baca99567f4c008b93487182203df252",
-    "label": "VPN 5.0.10 (temas recolh\u00edveis)",
+    "label": "VPN 5.0.10 (temas recolhíveis)",
     "bytes": 81053677
   },
   "5.0.9": {
