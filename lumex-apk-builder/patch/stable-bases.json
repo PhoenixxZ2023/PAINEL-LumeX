@@ -1,4 +1,9 @@
 {
+  "5.0.37": {
+    "sha256": "f43b1040176d2d07206e223844e631c1e0f39d7de806d5f546c23c900ec6c359",
+    "label": "VPN 5.0.37 (HCR GAME)",
+    "bytes": 80280138
+  },
   "5.0.33": {
     "sha256": "db1c617ab237d482778596e9d67e5207ec9a9ffb3936e58e31ed7c6597d404e9",
     "label": "VPN 5.0.33 (SSH BHTTP v2)",

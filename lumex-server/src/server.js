@@ -150,6 +150,7 @@ function mobileProfiles(call) {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
     if (mode === 'SSH_HCR2') return capabilities.has('ssh-hcr2');
+    if (mode === 'SSH_HCR_GAME') return capabilities.has('ssh-hcr-game');
     if (mode === 'SSH_HCR_TURBO') {
       const host = String(c.server?.host || c.host || c.server_host || '').trim();
       return capabilities.has('ssh-hcr-turbo-lab') && ['127.0.0.1', '10.0.2.2'].includes(host);
@@ -161,10 +162,21 @@ function mobileProfiles(call) {
 
 function normalizeConfigForApp(c) {
   const out = { ...c };
-  if (['SSH_HCR2', 'SSH_BHTTP2', 'SSH_HCR_TURBO'].includes(String(out.mode || out.type || '').trim().toUpperCase())) {
+  if (['SSH_HCR2', 'SSH_BHTTP2', 'SSH_HCR_TURBO', 'SSH_HCR_GAME'].includes(String(out.mode || out.type || '').trim().toUpperCase())) {
     // These accounts are entered on the device; do not publish stale credentials
     // when an existing profile is converted by an admin.
     for (const key of ['auth', 'username', 'password']) delete out[key];
+  }
+  if (String(out.mode || out.type || '').trim().toUpperCase() === 'SSH_HCR_GAME') {
+    out.mode = 'SSH_HCR_GAME';
+    out.type = 'SSH_HCR_GAME';
+    out.server = {
+      host: String(out.server?.host ?? out.server_host ?? out.host ?? '').trim(),
+      port: Number(out.server?.port ?? out.server_port ?? out.port),
+    };
+    out.ssh_fingerprint = String(out.ssh_fingerprint || '').trim();
+    out.hcr_transport = out.hcr_transport ?? 'plain';
+    out.udp_port = Number(out.udp_port ?? 0);
   }
   if (out.category && typeof out.category === 'object') {
     out.category_id = out.category.id;
@@ -173,6 +185,7 @@ function normalizeConfigForApp(c) {
 }
 
 function toApiFormat(c) {
+  const hcrGame = String(c.mode || c.type || '').trim().toUpperCase() === 'SSH_HCR_GAME';
   return {
     id: c.id,
     name: c.name || '',
@@ -186,17 +199,18 @@ function toApiFormat(c) {
     payload: c.payload || '',
     sni: c.sni || '',
     tls_version: c.tls_version || c.tls || 'TLSv1.2',
-    auth: c.auth || {
+    ...(!hcrGame ? { auth: c.auth || {
       username: c.username || '',
       password: c.password || '',
       v2ray_uuid: c.uuid || '',
-    },
+    } } : {}),
     udp_servers: Array.isArray(c.udp_servers) ? c.udp_servers : [],
     dns: Array.isArray(c.dns) ? c.dns : [],
-    udp_port: Number(c.udp_port || 7300),
+    udp_port: Number(hcrGame ? c.udp_port ?? 0 : c.udp_port || 7300),
     config_v2ray: c.config_v2ray || '',
     config_openvpn: c.config_openvpn || '',
     ...(c.hcr_transport ? { hcr_transport: c.hcr_transport } : {}),
+    ...(hcrGame && c.ssh_host_key_algorithm ? { ssh_host_key_algorithm: c.ssh_host_key_algorithm } : {}),
     ...(c.ssh_fingerprint ? { ssh_fingerprint: c.ssh_fingerprint } : {}),
     icon: c.icon || '',
   };
