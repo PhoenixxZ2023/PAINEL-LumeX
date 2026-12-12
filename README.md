@@ -237,6 +237,19 @@ oficial com o nome `LumeX-VPN-X.Y.Z.apk` em `apk/` e gerar novamente:
 não há SHA para digitar, nem alteração de configuração ou reinício para
 selecionar o arquivo. Continue assinando com a mesma keystore da VPS.
 
+### Enviar a base pelo navegador
+
+Abra o Painel LumeX por HTTPS e vá a **Build APK → Enviar APK base → Escolher APK base**.
+Selecione o APK base oficial; o painel valida o tamanho e o SHA-256 pelo catálogo,
+guarda o arquivo sem substituir uma base já existente e atualiza o estado da tela.
+Depois use **Gerar APK agora**. Não envie o APK já assinado pelo painel.
+
+O envio é feito em blocos de 4 MiB (até 128 MiB no total), sem aumentar o limite
+geral do proxy do LumeX. Se o menu indicar que o compilador ainda não está pronto
+ou está fixado numa base manual, prepare-o pela **opção 14**. FTP/SFTP e a opção 14
+continuam disponíveis. Quando há mais de uma base válida, continua valendo a seleção
+da versão compatível mais recente.
+
 ### Base experimental com SDK 36
 
 O compilador reconhece a base de teste `LumeX-VPN-5.0.7-SDK36-debug.apk` com SHA-256

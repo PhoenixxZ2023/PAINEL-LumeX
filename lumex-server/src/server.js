@@ -13,6 +13,7 @@ const schema = require('./schema');
 const { ThemeStore } = require('./themes');
 const { DataError, writeAtomic, snapshot, parse, requireRevision, encode, commit, isRowList, validateRows } = require('./json_store');
 const { ApkBuilder } = require('./apk_builder');
+const { BaseUpload, UploadError } = require('./base_upload');
 const { LoginLimiter, RateLimiter, peerIp } = require('./limits');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -612,8 +613,56 @@ app.delete('/api/app-themes/:id', (req, res) => {
 });
 
 // Build APK endpoints
-app.get('/api/build-info', (_req, res) => {
-  res.json(apkBuilder.info());
+const baseUpload = new BaseUpload(apkBuilder);
+app.get('/api/build-info', (req, res) => {
+  res.json({ ...apkBuilder.info(), baseUpload: req.secure ? baseUpload.info()
+    : { enabled: false, reason: 'Acesse o painel por HTTPS para enviar uma base.' } });
+});
+
+function allowBaseUpload(req, res, next) {
+  if (!req.secure) return res.status(403).json({ error: 'Use HTTPS para enviar a base.' });
+  // A cross-site form cannot send this header. No CORS is enabled for these routes.
+  if (req.get('X-LumeX-Upload') !== 'apk-base' || req.get('Sec-Fetch-Site') === 'cross-site') {
+    return res.status(403).json({ error: 'Envie o arquivo pela tela Build APK.' });
+  }
+  if (!req.sessionToken) return res.status(401).json({ error: 'Não autenticado.' });
+  auth.touchSession(req);
+  next();
+}
+
+function uploadError(req, res, error) {
+  if (req.destroyed && !req.complete) return;
+  if (error instanceof UploadError) return res.status(error.status).json({ error: error.message });
+  console.error('Falha no envio de APK base:', error.code || error.name);
+  return res.status(500).json({ error: 'Não foi possível guardar o APK na VPS. Verifique espaço e permissões e tente novamente.' });
+}
+
+app.post('/api/build-base-upload', allowBaseUpload, (req, res) => {
+  try {
+    res.status(201).json(baseUpload.start(req.sessionToken, req.body?.size));
+  } catch (error) { uploadError(req, res, error); }
+});
+
+app.put('/api/build-base-upload/:id', allowBaseUpload, async (req, res) => {
+  const rawLength = req.get('Content-Length') || '';
+  const rawOffset = req.get('X-LumeX-Offset') || '';
+  if (req.get('Content-Type') !== 'application/octet-stream' ||
+      req.get('Content-Encoding') || !/^\d{1,9}$/.test(rawLength) || !/^\d{1,9}$/.test(rawOffset)) {
+    return res.status(400).json({ error: 'Bloco inválido.' });
+  }
+  try {
+    req.setTimeout(45_000, () => req.destroy());
+    const result = await baseUpload.append(req.params.id, req.sessionToken, Number(rawOffset), Number(rawLength), req);
+    res.json(result);
+  } catch (error) { uploadError(req, res, error); }
+  finally { if (!req.destroyed) req.setTimeout(0); }
+});
+
+app.delete('/api/build-base-upload/:id', allowBaseUpload, (req, res) => {
+  try {
+    baseUpload.cancel(req.params.id, req.sessionToken);
+    res.status(204).end();
+  } catch (error) { uploadError(req, res, error); }
 });
 
 app.get('/api/build-keys/:name', (req, res) => {
