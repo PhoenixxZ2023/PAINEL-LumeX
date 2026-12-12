@@ -1,4 +1,9 @@
 {
+  "5.0.43": {
+    "sha256": "4b7ed31fc39b9ed919075d383c05c0ed3fbaea61fdb0568d21717b731cd43c64",
+    "label": "VPN 5.0.43 (UDP e buffers SOCKS/SSH)",
+    "bytes": 80301306
+  },
   "5.0.42": {
     "sha256": "7b9f3a9645eb46215820b2a4f887c09b952c3f3f05f0f148a5bb9affcf31a746",
     "label": "VPN 5.0.42 (Registros em maiúsculas e aviso verde)",
