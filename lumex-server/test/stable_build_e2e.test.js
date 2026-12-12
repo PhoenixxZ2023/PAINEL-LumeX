@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.47 com HCR FORJADO', env: 'LUMEX_TEST_APK_547', name: 'LumeX-VPN-5.0.47.apk',
+    build: /Preparando LumeX VPN 5\.0\.47/, version: '5.0.47', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
     title: 'base 5.0.39 com reconexão em todos os modos', env: 'LUMEX_TEST_APK_539', name: 'LumeX-VPN-5.0.39.apk',
     build: /Preparando LumeX VPN 5\.0\.39/, version: '5.0.39', optimizedLauncher: true, dualEngines: true, hcrGame: true,
   },
@@ -261,15 +265,22 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     const game = { id: 2, name: 'HCR GAME E2E', mode: 'SSH_HCR_GAME', status: 'ACTIVE',
       server: { host: 'relay.example.test', port: 80 }, hcr_transport: 'plain',
       ssh_host_key_algorithm: 'ecdsa', ssh_fingerprint: 'SHA256:' + 'A'.repeat(43), udp_port: 0 };
+    const additional = variant.forjado ? [{ ...game, id: 3, name: 'HCR FORJADO E2E', mode: 'SSH_HCR_FORJADO',
+      server: { host: 'forjado.example.test', port: 18080 } }] : [];
     await request('/api/configs', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
-      body: JSON.stringify({ data: [...current.data, game] }),
+      body: JSON.stringify({ data: [...current.data, game, ...additional] }),
     });
     const exported = await (await request('/api/configs/export?formato=api')).json();
     assert.equal(exported[1].server.port, 80);
     assert.equal(exported[1].ssh_host_key_algorithm, 'ecdsa');
     assert.equal(exported[1].udp_port, 0);
     assert.equal(exported[1].auth, undefined);
+    if (variant.forjado) {
+      assert.equal(exported[2].mode, 'SSH_HCR_FORJADO');
+      assert.equal(exported[2].server.port, 18080);
+      assert.equal(exported[2].auth, undefined);
+    }
   }
 
   const info = await (await request('/api/build-info')).json();
@@ -350,7 +361,8 @@ with ZipFile(sys.argv[1]) as z:
   const { bundle, sig } = await new Promise((resolve, reject) => {
     let md;
     const metadata = new grpc.Metadata();
-    if (variant.hcrGame) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game');
+    if (variant.forjado) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game,ssh-hcr-forjado');
+    else if (variant.hcrGame) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game');
     const call = client.getMobileBundle({}, metadata, { deadline: new Date(Date.now() + 10_000) }, (error, bundle) => {
       if (error) return reject(error);
       resolve({ bundle, sig: md?.get('x-reply-sig')[0] });
@@ -370,6 +382,14 @@ with ZipFile(sys.argv[1]) as z:
     assert.deepEqual(profile.server, { host: 'relay.example.test', port: 80 });
     assert.equal(profile.auth, undefined);
   }
+  if (variant.forjado) {
+    const profile = JSON.parse(bundle.data).profiles[2];
+    assert.equal(profile.mode, 'SSH_HCR_FORJADO');
+    assert.deepEqual(profile.server, { host: 'forjado.example.test', port: 18080 });
+    assert.equal(profile.ssh_host_key_algorithm, 'ecdsa');
+    assert.equal(profile.auth, undefined);
+  }
+
   if (['5.0.23', '5.0.24', '5.0.25', '5.0.26', '5.0.27', '5.0.28', '5.0.29', '5.0.30', '5.0.31', '5.0.32', '5.0.33'].includes(variant.version)) assert.deepEqual(JSON.parse(bundle.data).texts, sampleTexts);
   if (variant.version === '5.0.12' && process.env.LUMEX_TEST_APK_508) {
     // Retire a base recente numa VPS de teste e gere um APK diferente na mesma sessão.

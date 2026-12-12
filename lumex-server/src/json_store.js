@@ -107,7 +107,7 @@ function validateRows(resource, rows) {
         const legacyId = name === 'category' && typeof value === 'number';
         if (value != null && !isRecord(value) && typeof value !== 'string' && !legacyId) badField(name);
       }
-      if (String(row.mode || row.type || '').trim().toUpperCase() === 'SSH_HCR_GAME') {
+      if (['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(String(row.mode || row.type || '').trim().toUpperCase())) {
         const host = row.server?.host ?? row.server_host ?? row.host;
         const port = row.server?.port ?? row.server_port ?? row.port;
         if (typeof host !== 'string' || host.trim().length > 253 ||

@@ -1,4 +1,9 @@
 {
+  "5.0.47": {
+    "sha256": "aa8cb9fb2580d29e56a12eaa22a1f08c0b72a2a9bec2c889ab626617c2a7dac1",
+    "label": "VPN 5.0.47 (HCR FORJADO)",
+    "bytes": 80313426
+  },
   "5.0.46": {
     "sha256": "12ad7a0a9dc86bdcefe7271f7c065d7d7e549aafdf93aa161d5b2789f1fd7103",
     "label": "VPN 5.0.46 (Seletor de servidores)",
