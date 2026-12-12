@@ -1,4 +1,9 @@
 {
+  "5.0.48": {
+    "sha256": "3a8b1caafc99839b5bbbf319941f75cc79619560191a4eb3815a8220288209de",
+    "label": "VPN 5.0.48 (Senha ao trocar servidor)",
+    "bytes": 80313726
+  },
   "5.0.47": {
     "sha256": "aa8cb9fb2580d29e56a12eaa22a1f08c0b72a2a9bec2c889ab626617c2a7dac1",
     "label": "VPN 5.0.47 (HCR FORJADO)",

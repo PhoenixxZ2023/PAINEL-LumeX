@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.48 com senha entre servidores', env: 'LUMEX_TEST_APK_548', name: 'LumeX-VPN-5.0.48.apk',
+    build: /Preparando LumeX VPN 5\.0\.48/, version: '5.0.48', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
     title: 'base 5.0.47 com HCR FORJADO', env: 'LUMEX_TEST_APK_547', name: 'LumeX-VPN-5.0.47.apk',
     build: /Preparando LumeX VPN 5\.0\.47/, version: '5.0.47', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
