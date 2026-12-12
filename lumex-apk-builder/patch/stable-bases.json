@@ -1,4 +1,9 @@
 {
+  "5.0.40": {
+    "sha256": "e11b9e683a27a6e2bf04213676d5eac595133fb666c772b209c30a21df956b84",
+    "label": "VPN 5.0.40 (Registros detalhados do BHTTP)",
+    "bytes": 80291442
+  },
   "5.0.39": {
     "sha256": "9362bd3e18a925331e62a53c69331017191ab6dcb33ebaf22cc627ed876e3fd0",
     "label": "VPN 5.0.39 (Reconexão em todos os modos)",
