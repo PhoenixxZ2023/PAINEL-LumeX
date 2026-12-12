@@ -341,7 +341,7 @@
     document.body.removeChild(ta);
   }
 
-  async function loadBuild() {
+  async function loadBuild(uploadMessage = "") {
     const token = ++buildWatchToken;
     $('#logs').parentElement.classList.add('hidden');
     $('#editor').classList.remove('hidden');
@@ -369,6 +369,17 @@
         : `<span class="badge inactive">${esc(problem)}</span>`;
       $('#editor').innerHTML = `
         <div class="build-panel">
+          <article class="card build-card">
+            <div class="build-head"><h3>Enviar APK base</h3></div>
+            <p class="build-hint">Escolha o APK base oficial (até 128 MiB). O painel confere o SHA-256 antes de guardar o arquivo; o envio por FTP e a opção 14 continuam disponíveis.</p>
+            <div class="build-actions">
+              <button type="button" class="btn primary" id="chooseApkBase" ${info.baseUpload?.enabled ? '' : 'disabled'}>Escolher APK base</button>
+              <input type="file" id="apkBaseFile" class="hidden" accept=".apk,application/vnd.android.package-archive" aria-label="APK base oficial">
+            </div>
+            <progress id="apkUploadProgress" class="apk-upload-progress hidden" max="100" value="0" aria-label="Progresso do envio"></progress>
+            <p class="build-hint apk-upload-status" id="apkUploadStatus" role="status">${esc(uploadMessage || info.baseUpload?.reason || 'Selecione o arquivo em Downloads.')}</p>
+          </article>
+
           <article class="card build-card">
             <div class="build-head">
               <h3>Gerar APK nesta VPS</h3>
@@ -454,6 +465,63 @@
       const download = $('#downloadBuildApk');
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const isWatcherAlive = () => token === buildWatchToken && current === 'build';
+
+      const chooseApk = $('#chooseApkBase');
+      const apkFile = $('#apkBaseFile');
+      const apkStatus = $('#apkUploadStatus');
+      const apkProgress = $('#apkUploadProgress');
+      const uploadHeaders = { 'X-LumeX-Upload': 'apk-base' };
+
+      chooseApk.addEventListener('click', () => apkFile.click());
+      apkFile.addEventListener('change', async () => {
+        const file = apkFile.files?.[0];
+        if (!file) return;
+        if (!/\.apk$/i.test(file.name) || file.size < 1 || file.size > info.baseUpload?.limit) {
+          apkStatus.textContent = 'Escolha um arquivo .apk de até 128 MiB.';
+          apkFile.value = '';
+          return;
+        }
+        chooseApk.disabled = true;
+        apkProgress.value = 0;
+        apkProgress.classList.remove('hidden');
+        apkStatus.textContent = 'Preparando envio…';
+        let route;
+        try {
+          const upload = await api('/api/build-base-upload', {
+            method: 'POST',
+            headers: { ...uploadHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ size: file.size }),
+          });
+          route = '/api/build-base-upload/' + encodeURIComponent(upload.id);
+          let result;
+          for (let offset = 0; offset < file.size; offset = result.received) {
+            if (!isWatcherAlive()) throw new Error('Envio interrompido ao sair do Build APK.');
+            const end = Math.min(file.size, offset + upload.chunkSize);
+            result = await api(route, {
+              method: 'PUT',
+              headers: { ...uploadHeaders, 'Content-Type': 'application/octet-stream', 'X-LumeX-Offset': String(offset) },
+              body: file.slice(offset, end, 'application/octet-stream'),
+            });
+            if (result.received !== end) throw new Error('Resposta inesperada ao enviar o arquivo.');
+            apkProgress.value = Math.floor(result.received * 100 / file.size);
+            apkStatus.textContent = `Enviando ${file.name}: ${apkProgress.value}%`;
+          }
+          const message = result.alreadyPresent
+            ? `${result.name} já estava na VPS e foi verificado.`
+            : `${result.name} enviado e verificado.`;
+          toast(message, 'ok');
+          if (isWatcherAlive()) await loadBuild(message);
+        } catch (error) {
+          if (route) fetch(route, { method: 'DELETE', headers: uploadHeaders }).catch(() => {});
+          if (isWatcherAlive()) apkStatus.textContent = error.status === 413
+            ? 'Este arquivo ou bloco excede o limite do painel ou do proxy. Você ainda pode usar FTP e a opção 14.'
+            : `Envio não concluído: ${error.message}`;
+        } finally {
+          chooseApk.disabled = false;
+          apkProgress.classList.add('hidden');
+          apkFile.value = '';
+        }
+      });
 
       let previousStatus;
 

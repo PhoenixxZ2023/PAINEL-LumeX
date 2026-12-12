@@ -1278,6 +1278,9 @@ legend {
 .build-stat strong { font-size: 13.5px; font-weight: 650; word-break: break-all; }
 .build-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .build-actions .btn { text-decoration: none; }
+.apk-upload-progress { display: block; width: 100%; margin-top: 12px; }
+.apk-upload-progress.hidden { display: none; }
+.apk-upload-status { overflow-wrap: anywhere; }
 .cmd-block {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px;
   padding: 10px 12px; border-radius: 10px;

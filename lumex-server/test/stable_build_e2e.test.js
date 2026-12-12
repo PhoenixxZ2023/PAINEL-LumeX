@@ -260,6 +260,56 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     return response;
   }
 
+  if (variant.forjado) {
+    // Exercise the real browser API over the HTTPS proxy contract; then
+    // build and sign the exact base received through this path.
+    fs.unlinkSync(installedBase);
+    const bytes = fs.readFileSync(base);
+    const route = '/api/build-base-upload';
+    const https = { 'X-Forwarded-Proto': 'https' };
+    const uploadHeader = { 'X-LumeX-Upload': 'apk-base' };
+    const startHeaders = { ...https, ...uploadHeader, 'Content-Type': 'application/json' };
+    const start = (headers, size = bytes.length) => fetch(url + route, {
+      method: 'POST', headers, body: JSON.stringify({ size }),
+    });
+    assert.equal((await start(startHeaders)).status, 401);
+    assert.equal((await start({ ...uploadHeader, 'Content-Type': 'application/json', Cookie: cookie })).status, 403);
+    assert.equal((await start({ ...startHeaders, 'X-LumeX-Upload': '', Cookie: cookie })).status, 403);
+    assert.equal((await start({ ...startHeaders, 'Sec-Fetch-Site': 'cross-site', Cookie: cookie })).status, 403);
+    assert.equal((await start({ ...startHeaders, Cookie: cookie }, 129 * 1024 * 1024)).status, 413);
+    const browserInfo = await (await request('/api/build-info', { headers: https })).json();
+    assert.equal(browserInfo.baseUpload.enabled, true);
+    const rejectedUpload = await (await start({ ...startHeaders, Cookie: cookie }, 5)).json();
+    const put = (id, offset, block) => fetch(`${url}${route}/${id}`, {
+      method: 'PUT',
+      headers: { ...https, ...uploadHeader, Cookie: cookie, 'Content-Type': 'application/octet-stream',
+        'X-LumeX-Offset': String(offset) },
+      body: block,
+    });
+    assert.equal((await put(rejectedUpload.id, 0, Buffer.from('dummy'))).status, 422);
+    assert.equal(fs.existsSync(installedBase), false);
+
+    const startedUpload = await start({ ...startHeaders, Cookie: cookie });
+    assert.equal(startedUpload.status, 201);
+    const { id, chunkSize } = await startedUpload.json();
+    assert.ok(chunkSize <= 4 * 1024 * 1024);
+    assert.equal((await put(id, 1, Buffer.from('dummy'))).status, 409);
+    let received;
+    for (let start = 0; start < bytes.length; start += chunkSize) {
+      const end = Math.min(bytes.length, start + chunkSize);
+      const response = await put(id, start, bytes.subarray(start, end));
+      assert.equal(response.status, 200, await response.clone().text());
+      received = await response.json();
+      assert.equal(received.received, end);
+      if (end < bytes.length) assert.equal(fs.existsSync(installedBase), false);
+    }
+    assert.equal(received.name, variant.name);
+    assert.equal(received.sha256, createHash('sha256').update(bytes).digest('hex'));
+    assert.equal(fs.statSync(installedBase).size, bytes.length);
+    assert.ok(!fs.readdirSync(path.dirname(installedBase)).some(file => file.endsWith('.part')));
+    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'utf8'), 'upload incompleto');
+  }
+
   if (variant.hcrGame) {
     const current = await (await request('/api/configs')).json();
     const game = { id: 2, name: 'HCR GAME E2E', mode: 'SSH_HCR_GAME', status: 'ACTIVE',
