@@ -1,4 +1,9 @@
 {
+  "5.0.44": {
+    "sha256": "791098f7421e3ae957365bec4511a4a65a3016930e6fcae9b777c94675b98bbf",
+    "label": "VPN 5.0.44 (Menu organizado)",
+    "bytes": 80302366
+  },
   "5.0.43": {
     "sha256": "4b7ed31fc39b9ed919075d383c05c0ed3fbaea61fdb0568d21717b731cd43c64",
     "label": "VPN 5.0.43 (UDP e buffers SOCKS/SSH)",
