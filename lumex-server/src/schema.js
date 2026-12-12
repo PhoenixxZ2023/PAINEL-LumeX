@@ -161,6 +161,23 @@ MODES.SSH_HCR_GAME = {
       ? { ...f, l: 'Porta UDPGW (0 desativa)', h: '0' } : f)],
   ],
 };
+MODES.SSH_HCR_FORJADO = {
+  label: 'HCR FORJADO',
+  hint: 'Use o IPv4 ou domínio acessível pelo app e a porta do HCR Forjado (opção 19 do VPS-MANAGER). O usuário e a senha SSH são informados no app. Use TLS somente com certificado válido para o host. Requer LumeX 5.0.47 ou posterior.',
+  groups: [
+    ['Identificação', COMMON_BASE],
+    ['Servidor HCR FORJADO', [
+      { ...SERVER_FIELDS[0], l: 'IPv4 ou domínio do HCR FORJADO' },
+      { ...SERVER_FIELDS[1], l: 'Porta do HCR FORJADO', h: '80' },
+      { k: 'hcr_transport', l: 'Transporte HCR FORJADO', t: 'select', opts: ['plain', 'tls'] },
+    ]],
+    ['Chave do servidor SSH', [SSH_KEY,
+      { k: 'ssh_host_key_algorithm', l: 'Tipo da chave SSH (opcional)', t: 'select', opts: ['', 'ecdsa', 'ed25519', 'rsa'] },
+    ]],
+    ['Rede e aparência', EXTRA_FIELDS.map(f => f.k === 'udp_port'
+      ? { ...f, l: 'Porta UDPGW (0 desativa)', h: '0' } : f)],
+  ],
+};
 MODES.SSH_HCR_TURBO = {
   label: 'SSH HCR TURBO (Laboratório)',
   hint: 'Exige uma build de teste compatível. Use loopback ou o endereço do host do emulador, e configure o fingerprint do SSH.',
