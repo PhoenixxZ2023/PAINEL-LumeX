@@ -1,4 +1,9 @@
 {
+  "5.0.46": {
+    "sha256": "12ad7a0a9dc86bdcefe7271f7c065d7d7e549aafdf93aa161d5b2789f1fd7103",
+    "label": "VPN 5.0.46 (Seletor de servidores)",
+    "bytes": 80313358
+  },
   "5.0.45": {
     "sha256": "dc1d68a0648aae0700fe85f1a8f51f49c0364a20e4c5062e8960367e993fbbe8",
     "label": "VPN 5.0.45 (DNS e MTU locais)",
