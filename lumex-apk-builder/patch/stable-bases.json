@@ -1,4 +1,9 @@
 {
+  "5.0.42": {
+    "sha256": "7b9f3a9645eb46215820b2a4f887c09b952c3f3f05f0f148a5bb9affcf31a746",
+    "label": "VPN 5.0.42 (Registros em maiúsculas e aviso verde)",
+    "bytes": 80296674
+  },
   "5.0.41": {
     "sha256": "421ba1fb9818549d747be6a4c387703ccf29ce2559d2c4c79a2ba589840f8134",
     "label": "VPN 5.0.41 (Registros de todos os modos)",
