@@ -84,6 +84,10 @@ const variants = [
     build: /Preparando LumeX VPN 5\.0\.49/, version: '5.0.49', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
   {
+    title: 'base 5.0.49 ARM64 compacta', env: 'LUMEX_TEST_APK_549_COMPACT', name: 'LumeX-VPN-5.0.49-arm64-compact.apk', arm64: true, compact: true,
+    build: /Preparando LumeX VPN 5\.0\.49/, version: '5.0.49', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
     title: 'base 5.0.48 com senha entre servidores', env: 'LUMEX_TEST_APK_548', name: 'LumeX-VPN-5.0.48.apk',
     build: /Preparando LumeX VPN 5\.0\.48/, version: '5.0.48', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
@@ -351,6 +355,22 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     }
   }
 
+  if (variant.compact) {
+    // Same version, two trusted files. Test preference and failure fallback.
+    const regular = process.env.LUMEX_TEST_APK_549_ARM64;
+    if (regular) {
+      const dir = path.dirname(installedBase);
+      const regularName = 'LumeX-VPN-5.0.49-arm64.apk';
+      fs.copyFileSync(regular, path.join(dir, regularName));
+      const resolve = edition => run('python3', path.join(builderDir, 'patch', 'select_base.py'), dir, 'auto', '', edition).split('\n')[0];
+      assert.equal(path.basename(resolve('arm64')), variant.name);
+      fs.renameSync(installedBase, installedBase + '.saved');
+      fs.writeFileSync(installedBase, 'wrong SHA');
+      assert.equal(path.basename(resolve('arm64')), regularName);
+      fs.renameSync(installedBase + '.saved', installedBase);
+      assert.equal(fs.readFileSync(path.join(dir, regularName)).compare(fs.readFileSync(regular)), 0);
+    }
+  }
   const info = await (await request('/api/build-info')).json();
   assert.equal(info.buildReady, !variant.arm64);
   assert.equal(info.editions.arm64, !!variant.arm64);

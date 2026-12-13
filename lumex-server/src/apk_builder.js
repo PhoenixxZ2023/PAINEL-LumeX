@@ -100,12 +100,17 @@ class ApkBuilder {
       for (const version of Object.keys(catalog).filter(v => /^\d+\.\d+\.\d+$/.test(v))
         .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
         if (floor && version.localeCompare(floor, 'en', { numeric: true }) < 0) continue;
-        const entry = edition === 'arm64' ? catalog[version]?.arm64 : catalog[version];
-        if (!entry) continue;
-        const candidate = path.join(dir, `LumeX-VPN-${version}${edition === 'arm64' ? '-arm64' : ''}.apk`);
-        if (!this._isReadableFile(candidate)) continue;
-        const stat = fs.lstatSync(candidate, { throwIfNoEntry: false });
-        if (stat?.isFile() && (entry.bytes == null || stat.size === entry.bytes)) return candidate;
+        const item = catalog[version];
+        const choices = edition === 'arm64'
+          ? [['-arm64-compact', item?.arm64Compact], ['-arm64', item?.arm64]]
+          : [['', item]];
+        for (const [suffix, entry] of choices) {
+          if (!entry) continue;
+          const candidate = path.join(dir, `LumeX-VPN-${version}${suffix}.apk`);
+          if (!this._isReadableFile(candidate)) continue;
+          const stat = fs.lstatSync(candidate, { throwIfNoEntry: false });
+          if (stat?.isFile() && (entry.bytes == null || stat.size === entry.bytes)) return candidate;
+        }
       }
     } catch {
       // Instalação anterior ou arquivos removidos durante a consulta.

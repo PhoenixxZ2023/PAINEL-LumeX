@@ -38,7 +38,11 @@ class BaseUpload {
     try {
       return Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))
         .filter(([v]) => VERSION.test(v))
-        .flatMap(([v, e]) => [[v, e, 'universal'], [v, e?.arm64, 'arm64']])
+        .flatMap(([v, e]) => [
+          [v, e, 'universal', ''],
+          [v, e?.arm64, 'arm64', '-arm64'],
+          [v, e?.arm64Compact, 'arm64', '-arm64-compact'],
+        ])
         .filter(([, e]) => typeof e?.sha256 === 'string'
           && /^[a-f0-9]{64}$/.test(e.sha256) && (e.bytes == null || Number.isSafeInteger(e.bytes)));
     } catch {
@@ -122,11 +126,11 @@ class BaseUpload {
     if (!match) {
       throw new UploadError(422, 'SHA-256 não consta no catálogo. Envie o APK base oficial (não o APK assinado). Para bases novas, atualize na opção 13.');
     }
-    const [version, , edition] = match;
+    const [version, , edition, suffix] = match;
     if (floor && version.localeCompare(floor, 'en', { numeric: true }) < 0) {
       throw new UploadError(409, 'A base é anterior à versão selecionada na opção 14.');
     }
-    const name = `LumeX-VPN-${version}${edition === 'arm64' ? '-arm64' : ''}.apk`;
+    const name = `LumeX-VPN-${version}${suffix}.apk`;
     const destination = path.join(apkDir, name);
     let alreadyPresent = false;
     try {

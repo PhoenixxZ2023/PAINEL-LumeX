@@ -32,7 +32,7 @@ def select(directory, setting, manual, catalog, edition="universal"):
         if "\n" in str(apk) or "\r" in str(apk) or not apk.is_file():
             raise ValueError("APK base fixado não encontrado ou inválido.")
         sha = digest(apk)
-        entry = next((e for item in catalog.values() for e in (item, item.get("arm64", {}))
+        entry = next((e for item in catalog.values() for e in (item, item.get("arm64", {}), item.get("arm64Compact", {}))
                       if e.get("sha256") == sha), {})
         return apk, sha, entry.get("label", "")
 
@@ -43,24 +43,26 @@ def select(directory, setting, manual, catalog, edition="universal"):
     for version in sorted(catalog, key=version_key, reverse=True):
         if version_key(version) < floor:
             break
-        entry = catalog[version]
-        if edition == "arm64":
-            entry = entry.get("arm64")
+        item = catalog[version]
+        choices = (
+            (("-arm64-compact", item.get("arm64Compact")), ("-arm64", item.get("arm64")))
+            if edition == "arm64" else (("", item),)
+        )
+        for suffix, entry in choices:
             if not entry:
                 continue
-        suffix = "-arm64" if edition == "arm64" else ""
-        apk = directory / f"LumeX-VPN-{version}{suffix}.apk"
-        try:
-            if apk.is_symlink() or not apk.is_file():
-                continue
-            if ("bytes" not in entry or apk.stat().st_size == entry["bytes"]) and (
-                digest(apk) == entry["sha256"]
-            ):
-                return apk, entry["sha256"], entry["label"]
-        except OSError:
-            pass
-        print(f"Ignorando {apk.name}: upload incompleto, ilegível ou diferente da base oficial.",
-              file=sys.stderr)
+            apk = directory / f"LumeX-VPN-{version}{suffix}.apk"
+            try:
+                if apk.is_symlink() or not apk.is_file():
+                    continue
+                if ("bytes" not in entry or apk.stat().st_size == entry["bytes"]) and (
+                    digest(apk) == entry["sha256"]
+                ):
+                    return apk, entry["sha256"], entry["label"]
+            except OSError:
+                pass
+            print(f"Ignorando {apk.name}: upload incompleto, ilegível ou diferente da base oficial.",
+                  file=sys.stderr)
     name = "ARM64" if edition == "arm64" else "universal"
     raise ValueError(f"Nenhuma base oficial {name} válida em apk/. Envie a base correspondente e atualize pela opção 13.")
 
