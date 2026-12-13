@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Parâmetro interno do painel, capturado antes de importar a configuração CLI.
 readonly PANEL_JOB_DIR="${LUMEX_BUILD_JOB_DIR:-}"
+readonly PANEL_EDITION="${LUMEX_BUILD_EDITION:-universal}"
 # Quando chamado pelo painel (usuário "lumex"), as variáveis DT_APK_* já vêm no ambiente.
 # O arquivo só é lido se o usuário atual tiver permissão (root ou grupo lumex).
 if [[ -r /etc/lumex-apk-build.env ]]; then
@@ -51,7 +52,7 @@ fi
 
 # Sem argumento, o painel e o terminal usam o mesmo catálogo.
 # Um caminho fora do padrão, inclusive experimental, continua sendo um pin.
-selection=$(python3 "${SCRIPT_DIR}/patch/select_base.py" "${SCRIPT_DIR}/apk" "$ORIG_APK" "${3:-}")
+selection=$(python3 "${SCRIPT_DIR}/patch/select_base.py" "${SCRIPT_DIR}/apk" "$ORIG_APK" "${3:-}" "$PANEL_EDITION")
 mapfile -t selected <<< "$selection"
 ORIG_APK=${selected[0]}
 base_sha=${selected[1]}

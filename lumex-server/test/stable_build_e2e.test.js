@@ -76,6 +76,14 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.49 universal', env: 'LUMEX_TEST_APK_549', name: 'LumeX-VPN-5.0.49.apk',
+    build: /Preparando LumeX VPN 5\.0\.49/, version: '5.0.49', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
+    title: 'base 5.0.49 ARM64', env: 'LUMEX_TEST_APK_549_ARM64', name: 'LumeX-VPN-5.0.49-arm64.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.49/, version: '5.0.49', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
     title: 'base 5.0.48 com senha entre servidores', env: 'LUMEX_TEST_APK_548', name: 'LumeX-VPN-5.0.48.apk',
     build: /Preparando LumeX VPN 5\.0\.48/, version: '5.0.48', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
@@ -222,6 +230,11 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     catalog['5.0.99'] = { ...catalog['5.0.8'], label: 'fixture 5.0.99' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
     fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'upload incompleto');
+    if (variant.arm64) {
+      catalog['5.0.99'].arm64 = catalog['5.0.49'].arm64;
+      fs.writeFileSync(catalogPath, JSON.stringify(catalog));
+      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99-arm64.apk'), 'upload incompleto');
+    }
   }
   const grpcPort = await freePort();
   let panelPort = await freePort();
@@ -308,6 +321,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
       if (end < bytes.length) assert.equal(fs.existsSync(installedBase), false);
     }
     assert.equal(received.name, variant.name);
+    assert.equal(received.edition, variant.arm64 ? 'arm64' : 'universal');
     assert.equal(received.sha256, createHash('sha256').update(bytes).digest('hex'));
     assert.equal(fs.statSync(installedBase).size, bytes.length);
     assert.ok(!fs.readdirSync(path.dirname(installedBase)).some(file => file.endsWith('.part')));
@@ -338,9 +352,14 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   }
 
   const info = await (await request('/api/build-info')).json();
-  assert.equal(info.buildReady, true);
+  assert.equal(info.buildReady, !variant.arm64);
+  assert.equal(info.editions.arm64, !!variant.arm64);
   assert.ok(!JSON.stringify(info).includes(signPass));
-  const started = await (await request('/api/build', { method: 'POST' })).json();
+  const buildRequest = variant.arm64 ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ edition: 'arm64' }),
+  } : { method: 'POST' };
+  const started = await (await request('/api/build', buildRequest)).json();
+  assert.equal(started.edition, variant.arm64 ? 'arm64' : 'universal');
   const job = await poll(async () => {
     const status = await (await request(`/api/build/${started.id}`)).json();
     return status.status !== 'running' && status;
@@ -348,11 +367,12 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.match(job.log, /Ignorando LumeX-VPN-5\.0\.99\.apk/);
+  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-5.0.99${variant.arm64 ? '-arm64' : ''}.apk`));
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
   const download = await request(`/api/build/${started.id}/download`);
+  assert.ok(download.headers.get('content-disposition').includes(variant.arm64 ? 'LumeX-VPN-ARM64.apk' : 'LumeX-VPN.apk'));
   fs.writeFileSync(apk, Buffer.from(await download.arrayBuffer()));
   assert.match(run('apksigner', 'verify', '--verbose', '--print-certs', apk), /^Verifies/m);
   run('zipalign', '-c', '-P', '16', '4', apk);
@@ -373,12 +393,28 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.ok(manifest.split('\n').some(line => line.includes('android:icon(') && line.endsWith('=@' + iconId)));
     assert.ok(!badging.includes('application-debuggable'));
   }
+  if (variant.version === '5.0.49') {
+    const abi = badging.split('\n').find(line => line.startsWith('native-code:'));
+    assert.ok(abi.includes('arm64-v8a'));
+    assert.equal(abi.includes('armeabi-v7a'), !variant.arm64);
+    run('python3', '-c', `
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
+    for f in original.infolist():
+        if not f.is_dir() and (f.filename.startswith('lib/') or f.filename.endswith('.dex')):
+            assert signed.read(f.filename) == original.read(f.filename), f.filename
+            if f.filename.endswith('.dex'):
+                assert signed.getinfo(f.filename).compress_type == ZIP_DEFLATED
+`, base, apk);
+    console.log('APK assinado:', variant.name, fs.statSync(apk).size);
+  }
   if (variant.dualEngines) {
     run('python3', '-c', `
 import sys
 from zipfile import ZipFile
 with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
-    for abi in ('arm64-v8a', 'armeabi-v7a'):
+    for abi in (${variant.arm64 ? "'arm64-v8a'," : "'arm64-v8a', 'armeabi-v7a'"}):
         for name in ('libtun2socks.so', 'libhev-socks5-tunnel.so'):
             lib = f'lib/{abi}/{name}'
             assert signed.read(lib) == original.read(lib), lib
@@ -388,7 +424,7 @@ with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
 import sys
 from zipfile import ZipFile
 with ZipFile(sys.argv[1]) as original, ZipFile(sys.argv[2]) as signed:
-    for abi in ('arm64-v8a', 'armeabi-v7a'):
+    for abi in (${variant.arm64 ? "'arm64-v8a'," : "'arm64-v8a', 'armeabi-v7a'"}):
         lib = f'lib/{abi}/liblumexhcrcustom.so'
         assert signed.read(lib) == original.read(lib), lib
 `, base, apk);
