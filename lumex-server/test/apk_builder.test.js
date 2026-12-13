@@ -191,3 +191,32 @@ test('only the latest five successful artifacts are kept; CLI output is never pr
   for (const id of ids.slice(1)) assert.equal(f.builder.getJob(id).status, 'done');
   assert.equal(fs.readFileSync(cli, 'utf8'), 'APK CLI anterior');
 });
+
+test('ARM64 is opt-in and independent of the universal base', async t => {
+  const { builder, builderDir, script, signingConfigFile } = fixture(t);
+  const universal = path.join(builderDir, 'apk', 'LumeX-VPN-5.0.49.apk');
+  const arm64 = path.join(builderDir, 'apk', 'LumeX-VPN-5.0.49-arm64.apk');
+  const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
+  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+  catalog['5.0.49'].bytes = 9;
+  catalog['5.0.49'].arm64.bytes = 8;
+  fs.writeFileSync(catalogPath, JSON.stringify(catalog));
+  fs.writeFileSync(path.join(builderDir, 'patch', 'patch_apk.py'), '');
+  fs.writeFileSync(signingConfigFile, 'DT_APK_SIGNING_KEY_PASS=testvalueonly\n');
+  fs.writeFileSync(script, 'printf "%s" "$LUMEX_BUILD_EDITION" > "$LUMEX_BUILD_JOB_DIR/LumeX-VPN.apk"\n');
+  fs.writeFileSync(arm64, 'ARM64APK');
+  assert.deepEqual(builder.editions(), { universal: false, arm64: true });
+  assert.throws(() => builder.startBuild(), /APK base não encontrado/);
+  assert.throws(() => builder.startBuild('../apk'), /Edição de APK inválida/);
+  fs.writeFileSync(universal, 'UNIVERSAL');
+  assert.deepEqual(builder.editions(), { universal: true, arm64: true });
+  process.env.DT_APK_ORIG = '/manual/pinned.apk';
+  assert.equal(builder.editions().arm64, false);
+  delete process.env.DT_APK_ORIG;
+  const job = builder.startBuild('arm64');
+  assert.throws(() => builder.startBuild(), /Aguarde o build da outra edição/);
+  for (let i = 0; i < 100 && job.status === 'running'; i++) await delay(10);
+  assert.equal(job.status, 'done', job.log);
+  assert.equal(builder.getJob(job.id).edition, 'arm64');
+  assert.equal(fs.readFileSync(job.apkPath, 'utf8'), 'arm64');
+});

@@ -615,7 +615,8 @@ app.delete('/api/app-themes/:id', (req, res) => {
 // Build APK endpoints
 const baseUpload = new BaseUpload(apkBuilder);
 app.get('/api/build-info', (req, res) => {
-  res.json({ ...apkBuilder.info(), baseUpload: req.secure ? baseUpload.info()
+  const info = apkBuilder.info();
+  res.json({ ...info, editions: apkBuilder.editions(info), baseUpload: req.secure ? baseUpload.info()
     : { enabled: false, reason: 'Acesse o painel por HTTPS para enviar uma base.' } });
 });
 
@@ -674,9 +675,9 @@ app.get('/api/build-keys/:name', (req, res) => {
   res.download(file, name);
 });
 
-app.post('/api/build', (_req, res) => {
+app.post('/api/build', (req, res) => {
   try {
-    const job = apkBuilder.startBuild();
+    const job = apkBuilder.startBuild(req.body?.edition);
     res.json(job);
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -698,7 +699,7 @@ app.get('/api/build/:id/download', (req, res) => {
   if (!job || job.status !== 'done' || !fs.existsSync(job.apkPath)) {
     return res.status(404).json({ error: 'APK não disponível para download.' });
   }
-  res.download(job.apkPath, 'LumeX-VPN.apk');
+  res.download(job.apkPath, job.edition === 'arm64' ? 'LumeX-VPN-ARM64.apk' : 'LumeX-VPN.apk');
 });
 
 // Logs

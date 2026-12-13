@@ -71,7 +71,7 @@ class ApkBuilder {
     try {
       contents = fs.readFileSync(this.signingConfigFile, 'utf8');
     } catch {
-      return configured;
+      return edition === 'universal' ? configured : null;
     }
     for (const line of contents.split('\n')) {
       const assignment = /^\s*(?:export[ \t]+)?DT_APK_SIGNING_KEY_PASS=(.*)$/.exec(line);
@@ -82,14 +82,14 @@ class ApkBuilder {
     return configured;
   }
 
-  _baseApk() {
+  _baseApk(edition = 'universal') {
     const dir = path.join(this._builderDir(), 'apk');
     const configured = process.env.DT_APK_ORIG || 'auto';
     const canonical = /^LumeX-VPN-([0-9]+\.[0-9]+\.[0-9]+)\.apk$/;
     const floor = canonical.exec(path.basename(configured))?.[1];
     if (configured !== 'auto'
         && !(path.dirname(configured) === dir && floor)) {
-      return configured;
+      return edition === 'universal' ? configured : null;
     }
 
     // A tela verifica a presença. O compilador confere a integridade fora do
@@ -97,10 +97,20 @@ class ApkBuilder {
     try {
       const catalog = JSON.parse(fs.readFileSync(
         path.join(this._builderDir(), 'patch', 'stable-bases.json'), 'utf8'));
-      for (const version of Object.keys(catalog)) {
+      for (const version of Object.keys(catalog).filter(v => /^\d+\.\d+\.\d+$/.test(v))
+        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
         if (floor && version.localeCompare(floor, 'en', { numeric: true }) < 0) continue;
-        const candidate = path.join(dir, `LumeX-VPN-${version}.apk`);
-        if (this._isReadableFile(candidate) && !fs.lstatSync(candidate).isSymbolicLink()) return candidate;
+        const item = catalog[version];
+        const choices = edition === 'arm64'
+          ? [['-arm64-compact', item?.arm64Compact], ['-arm64', item?.arm64]]
+          : [['', item]];
+        for (const [suffix, entry] of choices) {
+          if (!entry) continue;
+          const candidate = path.join(dir, `LumeX-VPN-${version}${suffix}.apk`);
+          if (!this._isReadableFile(candidate)) continue;
+          const stat = fs.lstatSync(candidate, { throwIfNoEntry: false });
+          if (stat?.isFile() && (entry.bytes == null || stat.size === entry.bytes)) return candidate;
+        }
       }
     } catch {
       // Instalação anterior ou arquivos removidos durante a consulta.
@@ -136,6 +146,11 @@ class ApkBuilder {
     };
   }
 
+  editions(universal = this.info()) {
+    const arm64 = this.info(this._baseApk('arm64'));
+    return { universal: universal.buildReady, arm64: arm64.buildReady };
+  }
+
   _jobsDir() {
     return path.join(this._builderDir(), 'dist', '.lumex-jobs');
   }
@@ -160,7 +175,7 @@ class ApkBuilder {
     const temp = file + '.tmp';
     try {
       fs.writeFileSync(temp, JSON.stringify({
-        status, startedAt: job.startedAt, log: job.log, error,
+        status, startedAt: job.startedAt, log: job.log, error, edition: job.edition,
       }), { mode: 0o600, flag: 'wx' });
       fs.renameSync(temp, file);
     } finally {
@@ -170,7 +185,7 @@ class ApkBuilder {
 
   _newJob(id, saved) {
     return {
-      id, ...saved,
+      id, ...saved, edition: saved.edition === 'arm64' ? 'arm64' : 'universal',
       apkPath: path.join(this._jobDir(id), 'LumeX-VPN.apk'),
       downloadUrl: `/api/build/${id}/download`,
     };
@@ -227,20 +242,25 @@ class ApkBuilder {
       if (!['done', 'failed'].includes(saved.status) || !Number.isFinite(created) ||
           Date.now() - created > MAX_JOB_AGE_MS) return null;
       const job = this._newJob(id, {
-        status: saved.status, startedAt: saved.startedAt, log: saved.log ?? '', error: saved.error ?? null,
+        status: saved.status, startedAt: saved.startedAt, log: saved.log ?? '', error: saved.error ?? null, edition: saved.edition,
       });
       if (job.status === 'done' && !this._isArtifact(job.apkPath)) return null;
       return job;
     } catch { return null; }
   }
 
-  startBuild() {
-    if (this.runningJob) return this.runningJob;
-    const origApk = this._baseApk();
+  startBuild(edition = 'universal') {
+    if (edition !== 'universal' && edition !== 'arm64') throw new Error('Edição de APK inválida.');
+    if (this.runningJob) {
+      if (this.runningJob.edition === edition) return this.runningJob;
+      throw new Error('Aguarde o build da outra edição terminar.');
+    }
+    const origApk = this._baseApk(edition);
     const status = this.info(origApk);
     if (!status.ready) throw new Error('Chaves públicas do servidor (ca.pem / server_reply_key.json) ausentes.');
     if (!status.requirements.compiler) throw new Error('Compilador APK não instalado ou ilegível. Use Configurar Build APK no menu lumex.');
-    if (!status.requirements.baseApk) throw new Error('APK base não encontrado ou ilegível. Use Configurar Build APK no menu lumex.');
+    if (!status.requirements.baseApk) throw new Error(edition === 'arm64' ? 'Envie a base oficial ARM64 ou habilite a seleção automática na opção 14.'
+      : 'APK base não encontrado ou ilegível. Use Configurar Build APK no menu lumex.');
     if (!status.requirements.signing) throw new Error('Senha de assinatura não configurada. Use Configurar Build APK no menu lumex.');
     if (!status.requirements.validHost) {
       throw new Error('DT_PUBLIC_HOST não está configurado com um IP ou domínio válido.');
@@ -251,7 +271,7 @@ class ApkBuilder {
     const id = 'build-' + crypto.randomBytes(6).toString('hex');
     const jobDir = this._jobDir(id);
     const job = this._newJob(id, {
-      status: 'running', startedAt: new Date().toISOString(), log: '', error: null,
+      status: 'running', startedAt: new Date().toISOString(), log: '', error: null, edition,
     });
     fs.mkdirSync(this._jobsDir(), { recursive: true, mode: 0o700 });
     fs.mkdirSync(jobDir, { mode: 0o700 });
@@ -270,7 +290,7 @@ class ApkBuilder {
 
     const child = spawn('bash', [this._makeScript(), String(this.publicHost), String(this.grpcPort)], {
       cwd: builderDir,
-      env: { ...this._childEnv(), LUMEX_BUILD_JOB_DIR: jobDir },
+      env: { ...this._childEnv(), LUMEX_BUILD_JOB_DIR: jobDir, LUMEX_BUILD_EDITION: edition },
       detached: true, // grupo próprio para encerrar Bash, apktool, Java e validador juntos
     });
     this.runningJob = job;

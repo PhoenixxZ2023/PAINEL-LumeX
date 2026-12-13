@@ -37,7 +37,13 @@ class BaseUpload {
   _catalog(file) {
     try {
       return Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))
-        .filter(([v, e]) => VERSION.test(v) && typeof e?.sha256 === 'string'
+        .filter(([v]) => VERSION.test(v))
+        .flatMap(([v, e]) => [
+          [v, e, 'universal', ''],
+          [v, e?.arm64, 'arm64', '-arm64'],
+          [v, e?.arm64Compact, 'arm64', '-arm64-compact'],
+        ])
+        .filter(([, e]) => typeof e?.sha256 === 'string'
           && /^[a-f0-9]{64}$/.test(e.sha256) && (e.bytes == null || Number.isSafeInteger(e.bytes)));
     } catch {
       throw new UploadError(503, 'Catálogo de APK indisponível. Atualize o painel na opção 13 e confira a opção 14.');
@@ -115,15 +121,16 @@ class BaseUpload {
   async _publish(upload) {
     const sha = upload.hash.digest('hex');
     const { apkDir, catalog, floor } = this._paths();
-    const version = this._catalog(catalog).find(([, e]) =>
-      e.sha256 === sha && (e.bytes == null || e.bytes === upload.size))?.[0];
-    if (!version) {
+    const match = this._catalog(catalog).find(([, e]) =>
+      e.sha256 === sha && (e.bytes == null || e.bytes === upload.size));
+    if (!match) {
       throw new UploadError(422, 'SHA-256 não consta no catálogo. Envie o APK base oficial (não o APK assinado). Para bases novas, atualize na opção 13.');
     }
+    const [version, , edition, suffix] = match;
     if (floor && version.localeCompare(floor, 'en', { numeric: true }) < 0) {
       throw new UploadError(409, 'A base é anterior à versão selecionada na opção 14.');
     }
-    const name = `LumeX-VPN-${version}.apk`;
+    const name = `LumeX-VPN-${version}${suffix}.apk`;
     const destination = path.join(apkDir, name);
     let alreadyPresent = false;
     try {
@@ -144,7 +151,7 @@ class BaseUpload {
       }
       alreadyPresent = true;
     }
-    return { version, name, sha256: sha, alreadyPresent };
+    return { version, edition, name, sha256: sha, alreadyPresent };
   }
 
   async append(id, owner, offset, size, source) {

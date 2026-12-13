@@ -341,7 +341,7 @@
     document.body.removeChild(ta);
   }
 
-  async function loadBuild(uploadMessage = "") {
+  async function loadBuild(uploadMessage = "", preferredEdition = null) {
     const token = ++buildWatchToken;
     $('#logs').parentElement.classList.add('hidden');
     $('#editor').classList.remove('hidden');
@@ -359,7 +359,10 @@
         ? '<span class="badge mode">OK</span>'
         : '<span class="badge inactive">ausente</span>';
       const requirements = info.requirements || {};
-      const canBuild = info.buildReady === true;
+      const editions = info.editions || { universal: info.buildReady === true, arm64: false };
+      let edition = preferredEdition && editions[preferredEdition] ? preferredEdition
+        : !editions.universal && editions.arm64 ? 'arm64' : 'universal';
+      const canBuild = editions.universal || editions.arm64;
       const buildHint = canBuild ? 'Pronto para iniciar.'
         : !info.ready ? 'Confira as chaves públicas no status abaixo.'
         : !requirements.validHost ? 'Configure o IP ou domínio do servidor no menu lumex.'
@@ -387,9 +390,15 @@
             </div>
             <p class="build-hint">O APK será compilado apontando para <strong>${esc(host || 'endereço não configurado')}:${esc(port)}</strong>. A compilação pode levar alguns minutos.</p>
             <div class="build-actions">
+              <label for="buildEdition">Edição:</label>
+              <select id="buildEdition" aria-label="Edição do APK">
+                <option value="universal" ${edition === 'universal' ? 'selected' : ''} ${editions.universal ? '' : 'disabled'}>Universal · 32 e 64 bits</option>
+                <option value="arm64" ${edition === 'arm64' ? 'selected' : ''} ${editions.arm64 ? '' : 'disabled'}>ARM64 · APK leve (64 bits)</option>
+              </select>
               <button class="btn primary" id="generateApk" type="button" ${canBuild ? '' : 'disabled'}>Gerar APK agora</button>
               <a class="btn primary hidden" id="downloadBuildApk" href="#">Baixar APK gerado</a>
             </div>
+            <p class="build-hint">Envie a base da edição desejada. Se não souber a arquitetura do aparelho, use Universal.</p>
             <p class="build-hint" id="buildProgress" role="status">${esc(buildHint)}</p>
             <details id="buildDetails" class="build-details hidden">
               <summary>Detalhes da compilação</summary>
@@ -412,7 +421,7 @@
               <div class="build-stat"><span>server.pem</span>${ok(info.files && info.files.serverPem)}</div>
               <div class="build-stat"><span>chave privada reply</span>${ok(info.files && info.files.replyPriv)}</div>
               <div class="build-stat"><span>Compilador na VPS</span>${requirementBadge(requirements.compiler, 'Compilador não instalado ou inacessível')}</div>
-              <div class="build-stat"><span>APK base</span>${requirementBadge(requirements.baseApk, 'APK base não encontrado ou inacessível')}</div>
+              <div class="build-stat"><span>APK base</span>${requirementBadge(requirements.baseApk || editions.arm64, 'APK base não encontrado ou inacessível')}</div>
               <div class="build-stat"><span>Senha de assinatura</span>${requirementBadge(requirements.signing, 'Senha de assinatura não configurada')}</div>
             </div>
           </article>
@@ -459,6 +468,8 @@
       });
 
       const buildButton = $('#generateApk');
+      const editionSelect = $('#buildEdition');
+      editionSelect?.addEventListener('change', () => { edition = editionSelect.value; });
       const progress = $('#buildProgress');
       const details = $('#buildDetails');
       const log = $('#buildLog');
@@ -510,7 +521,7 @@
             ? `${result.name} já estava na VPS e foi verificado.`
             : `${result.name} enviado e verificado.`;
           toast(message, 'ok');
-          if (isWatcherAlive()) await loadBuild(message);
+          if (isWatcherAlive()) await loadBuild(message, result.edition);
         } catch (error) {
           if (route) fetch(route, { method: 'DELETE', headers: uploadHeaders }).catch(() => {});
           if (isWatcherAlive()) apkStatus.textContent = error.status === 413
@@ -544,6 +555,7 @@
         }
         if (job.status === 'done' && download && job.downloadUrl) {
           download.href = job.downloadUrl;
+          download.textContent = job.edition === 'arm64' ? 'Baixar APK ARM64' : 'Baixar APK universal';
           download.classList.remove('hidden');
         }
         if (job.status === 'failed' && progress) {
@@ -595,7 +607,7 @@
             const started = await api('/api/build', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({}),
+              body: JSON.stringify({ edition }),
             });
             await watchJob(started.id);
           } catch (e) {

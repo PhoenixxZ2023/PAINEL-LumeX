@@ -1,4 +1,19 @@
 {
+  "5.0.49": {
+    "sha256": "9f8a09c71fd110b96f4838b73afaaf88912d5f19abe22a744b7d994934c7cc45",
+    "label": "VPN 5.0.49 (Universal)",
+    "bytes": 76018730,
+    "arm64": {
+      "sha256": "c7c5a310340f2fb5238997ca74acc6c81510cf61c235d9ffcd2c397a49a63455",
+      "label": "VPN 5.0.49 (ARM64)",
+      "bytes": 40912870
+    },
+    "arm64Compact": {
+      "sha256": "a6058f2d9742eef2b7a852bf5303b5f2dda64ee016158bfd50ac6a8075e03f91",
+      "label": "VPN 5.0.49 (ARM64 compacto)",
+      "bytes": 39427430
+    }
+  },
   "5.0.48": {
     "sha256": "3a8b1caafc99839b5bbbf319941f75cc79619560191a4eb3815a8220288209de",
     "label": "VPN 5.0.48 (Senha ao trocar servidor)",
