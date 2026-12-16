@@ -1,4 +1,11 @@
 {
+  "5.0.51": {
+    "arm64Compact": {
+      "sha256": "c7ee4884efe5f3299e6675c556fa7154ac53e08ec43659a5e593b4212bec126f",
+      "label": "VPN 5.0.51 (Modal CheckUser, ARM64 compacto)",
+      "bytes": 39804206
+    }
+  },
   "5.0.50": {
     "arm64Compact": {
       "sha256": "714d2e6bac87180f5534e712ca961eca6f38d7145f273833f1d8a3a9aa7c3efb",
