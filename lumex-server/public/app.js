@@ -319,13 +319,13 @@
     let revision = state.revision;
     editor.innerHTML = `<section class="card checkuser-card" aria-labelledby="checkuserTitle">
       <h2 id="checkuserTitle">CheckUser LumeX</h2>
-      <p>Permite mostrar usuário, vencimento e limite nos perfis <strong>SSH direto</strong> e <strong>SSH + BHTTP clássico</strong>. É necessário ter o CheckUser habilitado no VPS-MANAGER e no aplicativo. BHTTP v2 não é compatível com esta versão.</p>
+      <p>Permite mostrar usuário, vencimento e limite nos perfis <strong>SSH direto</strong> e <strong>SSH + BHTTP clássico</strong>. A partir do app 5.0.53, também nos perfis <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. É necessário ter o CheckUser habilitado no VPS-MANAGER e no aplicativo. BHTTP v2 não é compatível com esta versão.</p>
       <form class="checkuser-form">
         <label class="checkuser-control" for="checkuserEnabled">
           <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
           Permitir CheckUser no aplicativo
         </label>
-        <p class="muted">Usa a sessão SSH do perfil, sem enviar a senha ao CheckUser. Não abre outra porta: no SSH direto, usa a porta SSH configurada; no SSH + BHTTP clássico, usa a porta BHTTP do perfil. Não instala o serviço na VPS.</p>
+        <p class="muted">Usa a sessão SSH do perfil, sem enviar a senha ao CheckUser. Não abre outra porta: no SSH direto, usa a porta SSH configurada; no BHTTP clássico e nos HCRs, usa a porta do transporte configurada no perfil. Não instala o serviço na VPS.</p>
         <div class="checkuser-actions">
           <button type="submit" class="btn primary" disabled>Salvar</button>
           <span class="muted checkuser-status" role="status"></span>

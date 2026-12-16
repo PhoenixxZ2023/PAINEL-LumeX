@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.53 CheckUser HCR ARM64 compacta', env: 'LUMEX_TEST_APK_553_COMPACT', name: 'LumeX-VPN-5.0.53-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.53/, version: '5.0.53', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true,
+  },
+  {
     title: 'base 5.0.52 CheckUser padrão ligado ARM64 compacta', env: 'LUMEX_TEST_APK_552_COMPACT', name: 'LumeX-VPN-5.0.52-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 5\.0\.52/, version: '5.0.52', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
@@ -344,6 +348,16 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'utf8'), 'upload incompleto');
   }
 
+  if (variant.checkUserHcr) {
+    const current = await (await request('/api/checkuser')).json();
+    assert.equal(current.checkUserEnabled, false);
+    const enabled = await (await request('/api/checkuser', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
+      body: JSON.stringify({ checkUserEnabled: true }),
+    })).json();
+    assert.equal(enabled.checkUserEnabled, true);
+  }
+
   if (variant.hcrGame) {
     const current = await (await request('/api/configs')).json();
     const game = { id: 2, name: 'HCR GAME E2E', mode: 'SSH_HCR_GAME', status: 'ACTIVE',
@@ -351,6 +365,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
       ssh_host_key_algorithm: 'ecdsa', ssh_fingerprint: 'SHA256:' + 'A'.repeat(43), udp_port: 0 };
     const additional = variant.forjado ? [{ ...game, id: 3, name: 'HCR FORJADO E2E', mode: 'SSH_HCR_FORJADO',
       server: { host: 'forjado.example.test', port: 18080 } }] : [];
+    if (variant.checkUserHcr) additional.push({ ...game, id: 4, name: 'HCR 2.0 E2E', mode: 'SSH_HCR2' });
     await request('/api/configs', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
       body: JSON.stringify({ data: [...current.data, game, ...additional] }),
@@ -498,6 +513,11 @@ with ZipFile(sys.argv[1]) as z:
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
+  if (variant.checkUserHcr) {
+    const mobile = JSON.parse(bundle.data);
+    assert.equal(mobile.checkUserEnabled, true);
+    assert.equal(mobile.profiles[3].mode, 'SSH_HCR2');
+  }
   if (variant.hcrGame) {
     const profile = JSON.parse(bundle.data).profiles[1];
     assert.equal(profile.mode, 'SSH_HCR_GAME');
