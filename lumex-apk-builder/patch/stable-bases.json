@@ -1,4 +1,11 @@
 {
+  "5.0.50": {
+    "arm64Compact": {
+      "sha256": "714d2e6bac87180f5534e712ca961eca6f38d7145f273833f1d8a3a9aa7c3efb",
+      "label": "VPN 5.0.50 (CheckUser, ARM64 compacto)",
+      "bytes": 39801690
+    }
+  },
   "5.0.49": {
     "sha256": "9f8a09c71fd110b96f4838b73afaaf88912d5f19abe22a744b7d994934c7cc45",
     "label": "VPN 5.0.49 (Universal)",
