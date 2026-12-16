@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.52 CheckUser padrão ligado ARM64 compacta', env: 'LUMEX_TEST_APK_552_COMPACT', name: 'LumeX-VPN-5.0.52-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.52/, version: '5.0.52', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
+  },
+  {
     title: 'base 5.0.51 Modal CheckUser ARM64 compacta', env: 'LUMEX_TEST_APK_551_COMPACT', name: 'LumeX-VPN-5.0.51-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 5\.0\.51/, version: '5.0.51', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true,
   },
