@@ -316,3 +316,24 @@ de até 80 caracteres, sem HTML ou parâmetros. Cliques em **Salvar**
 publicam as alterações; elas são aplicadas depois de **Atualizar**
 no LumeX. Sem personalização, o APK continua
 usando os textos originais.
+
+## CheckUser LumeX
+
+Em **Aplicativo → CheckUser**, marque **Permitir CheckUser no aplicativo**
+e salve. O controle é global, fica desligado por padrão e não depende do
+tema ativo. Depois de sincronizar, um APK compatível mostra o aviso se a
+preferência local estiver ativada e a consulta estiver habilitada no
+VPS-MANAGER para a conta autenticada.
+
+- **SSH direto (`SSH_DIRECT`):** usa a sessão na porta SSH configurada no perfil
+  (normalmente 22).
+- **SSH + BHTTP clássico (`SSH_BHTTP`):** usa a sessão SSH dentro da conexão
+  BHTTP, na porta BHTTP já configurada no perfil.
+- **BHTTP v2 (`SSH_BHTTP2`) e demais modos:** não suportados nesta versão.
+
+O painel publica somente `checkUserEnabled` como booleano no pacote móvel
+assinado (`GetMobileBundle`); não recebe os dados da conta. Não há porta extra,
+URL pública nem senha separada para CheckUser. O controle do painel não instala
+nem ativa o serviço no VPS e não altera as regras de vencimento ou limite.
+Se a consulta não estiver disponível, a VPN permanece funcionando sem mostrar
+o aviso.

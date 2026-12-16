@@ -11,6 +11,7 @@ const { describeReplyKey, verifyReplyKey } = require('./reply_keys');
 const { verifyGrpcReadiness } = require('./grpc_readiness');
 const schema = require('./schema');
 const { ThemeStore } = require('./themes');
+const { CheckUserSettings } = require('./checkuser_settings');
 const { DataError, writeAtomic, snapshot, parse, requireRevision, encode, commit, isRowList, validateRows } = require('./json_store');
 const { ApkBuilder } = require('./apk_builder');
 const { BaseUpload, UploadError } = require('./base_upload');
@@ -93,6 +94,8 @@ function jsonDataError(res, error, defaultStatus = 500) {
   if (error instanceof DataError && error.revision) body.revision = error.revision;
   return res.status(status).json(body);
 }
+
+const checkUserSettings = new CheckUserSettings(DATA_DIR);
 
 const themeStore = new ThemeStore({
   dataDir: DATA_DIR,
@@ -254,7 +257,8 @@ async function startGrpc() {
           theme: themeStore.getActiveConfigs(),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           endpoints: readJsonArray('cdns'),
-          texts: readJsonArray('texts')
+          texts: readJsonArray('texts'),
+          checkUserEnabled: checkUserSettings.enabled()
         });
         attachSignature(call, data);
         callback(null, { data });
@@ -308,6 +312,7 @@ async function startGrpc() {
           configs: readJsonArray('configs'),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           cdns: readJsonArray('cdns'),
+          checkUserEnabled: checkUserSettings.enabled(),
         });
         const hash = sha256Hex(combined);
         attachSignature(call, hash);
@@ -321,7 +326,7 @@ async function startGrpc() {
   server.addService(appConfigProto.com.app.appConfig.AppConfigService.service, {
     GetAppConfig(call, callback) {
       try {
-        const activeConfigs = themeStore.getActiveConfigs();
+        const activeConfigs = checkUserSettings.mobileAppConfigs(themeStore.getActiveConfigs());
         const items = activeConfigs.map((row) => {
           const type = String(row.type || 'STRING').toUpperCase();
           const base = { name: String(row.name || ''), type };
@@ -344,7 +349,7 @@ async function startGrpc() {
     },
     getHash(call, callback) {
       try {
-        const hash = sha256Hex(JSON.stringify(themeStore.getActiveConfigs()));
+        const hash = sha256Hex(JSON.stringify(checkUserSettings.mobileAppConfigs(themeStore.getActiveConfigs())));
         attachSignature(call, hash);
         callback(null, { hash });
       } catch (err) {
@@ -529,6 +534,16 @@ app.get('/api/status', (_req, res) => {
     host: PUBLIC_HOST,
     tls: USE_TLS,
   });
+});
+
+app.get('/api/checkuser', (_req, res) => {
+  try { res.json(checkUserSettings.read()); }
+  catch (e) { jsonDataError(res, e); }
+});
+
+app.put('/api/checkuser', (req, res) => {
+  try { res.json(checkUserSettings.update(req.body, req.get('If-Match'))); }
+  catch (e) { jsonDataError(res, e); }
 });
 
 app.get('/api/config-schema', (_req, res) => {

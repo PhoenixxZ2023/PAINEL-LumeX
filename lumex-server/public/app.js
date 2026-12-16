@@ -10,6 +10,7 @@
     cdns: 'Endpoints',
     app_configs: 'Aplicativo',
     texts: 'Textos',
+    checkuser: 'CheckUser LumeX',
     logs: 'Logs',
     build: 'Build APK',
   };
@@ -21,6 +22,7 @@
     cdns: 'Cadastre os domínios/CDNs usados como endpoints.',
     app_configs: 'Crie temas, edite a interface e escolha qual será entregue ao aplicativo.',
     texts: 'Importe ou edite os textos compatíveis com o LumeX. Para usar os dez rótulos, atualize para a versão 5.0.24 ou posterior.',
+    checkuser: 'Controle a exibição de informações da conta no aplicativo.',
     logs: 'Acompanhe o log do servidor gRPC em tempo real.',
     build: 'Gere o APK nesta VPS e baixe o arquivo pronto.',
   };
@@ -257,6 +259,10 @@
     $('#editor').classList.remove('hidden');
     if (current === 'home') return loadOverview(buildWatchToken);
     try {
+      if (current === 'checkuser') {
+        await loadCheckUser(loadToken);
+        return;
+      }
       if (current === 'app_configs') {
         if (editingThemeId) {
           const theme = await api(`/api/app-themes/${encodeURIComponent(editingThemeId)}`);
@@ -301,6 +307,68 @@
       $('#count').textContent = '';
       toast('Erro ao carregar: ' + e.message, 'err');
     }
+  }
+
+  async function loadCheckUser(token) {
+    const editor = $('#editor');
+    editor.innerHTML = '<p class="muted" role="status">Carregando CheckUser…</p>';
+    $('#count').textContent = '';
+    const state = await api('/api/checkuser');
+    if (token !== buildWatchToken || current !== 'checkuser') return;
+    let saved = state.checkUserEnabled === true;
+    let revision = state.revision;
+    editor.innerHTML = `<section class="card checkuser-card" aria-labelledby="checkuserTitle">
+      <h2 id="checkuserTitle">CheckUser LumeX</h2>
+      <p>Permite mostrar usuário, vencimento e limite nos perfis <strong>SSH direto</strong> e <strong>SSH + BHTTP clássico</strong>. É necessário ter o CheckUser habilitado no VPS-MANAGER e no aplicativo. BHTTP v2 não é compatível com esta versão.</p>
+      <form class="checkuser-form">
+        <label class="checkuser-control" for="checkuserEnabled">
+          <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
+          Permitir CheckUser no aplicativo
+        </label>
+        <p class="muted">Usa a sessão SSH do perfil, sem enviar a senha ao CheckUser. Não abre outra porta: no SSH direto, usa a porta SSH configurada; no SSH + BHTTP clássico, usa a porta BHTTP do perfil. Não instala o serviço na VPS.</p>
+        <div class="checkuser-actions">
+          <button type="submit" class="btn primary" disabled>Salvar</button>
+          <span class="muted checkuser-status" role="status"></span>
+        </div>
+      </form>
+    </section>`;
+    const toggle = $('#checkuserEnabled', editor);
+    const form = $('.checkuser-form', editor);
+    const button = $('button[type=submit]', form);
+    const status = $('.checkuser-status', form);
+    const showState = () => { status.textContent = saved ? 'Status: ativado' : 'Status: desativado'; };
+    showState();
+    toggle.addEventListener('change', () => {
+      button.disabled = toggle.checked === saved;
+      if (button.disabled) showState();
+      else status.textContent = 'Alteração não salva.';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      const enabled = toggle.checked;
+      button.disabled = toggle.disabled = true;
+      try {
+        const next = await api('/api/checkuser', {
+          method: 'PUT', headers: revisionHeaders(revision),
+          body: JSON.stringify({ checkUserEnabled: enabled }),
+        });
+        if (token !== buildWatchToken || current !== 'checkuser') return;
+        saved = next.checkUserEnabled === true;
+        revision = next.revision;
+        toggle.checked = saved;
+        showState();
+        toast('CheckUser ' + (saved ? 'ativado' : 'desativado') + '.', 'ok');
+      } catch (e) {
+        if (token !== buildWatchToken || current !== 'checkuser') return;
+        toast('Não foi possível salvar: ' + e.message, 'err');
+        status.textContent = 'Alteração não salva.';
+        if (e.status === 412) return load();
+      } finally {
+        toggle.disabled = false;
+        button.disabled = toggle.checked === saved;
+      }
+    });
   }
 
   async function loadLogs() {
@@ -2309,8 +2377,8 @@
     $('#search').value = '';
     const isLogs = file === 'logs';
     const isBuild = file === 'build';
-    const isReadonly = isLogs || isBuild || file === 'home';
-    $('.search-wrap').classList.toggle('hidden', file === 'home');
+    const isReadonly = isLogs || isBuild || file === 'home' || file === 'checkuser';
+    $('.search-wrap').classList.toggle('hidden', file === 'home' || file === 'checkuser');
     const group = $('#tabs .active')?.closest('details');
     if (group) group.open = true;
     updateDirtyBar();
