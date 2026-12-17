@@ -435,8 +435,11 @@
       <p class="muted">Mostre usuário, vencimento e limite de conexões no app.</p>
       <form class="checkuser-form">
         <label class="checkuser-control" for="checkuserEnabled">
-          <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
-          Permitir CheckUser no aplicativo
+          <span>Permitir CheckUser no aplicativo</span>
+          <span class="cu-switch">
+            <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
+            <span class="cu-switch-track" aria-hidden="true"></span>
+          </span>
         </label>
         <section class="cu-appearance" aria-labelledby="checkuserGalleryTitle">
           <div class="cu-section-head">

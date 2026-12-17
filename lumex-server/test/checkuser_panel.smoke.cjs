@@ -47,7 +47,7 @@ const { ensureReplyKey } = require('../src/reply_keys');
     });
     for (const width of [390, 320, 1366]) {
       const mobile = width < 900;
-      const context = await browser.newContext({ viewport: { width, height: 810 }, isMobile: mobile, hasTouch: mobile });
+      const context = await browser.newContext({ viewport: { width, height: 810 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
       const login = await context.request.post(origin + '/api/auth/login', {
         data: { username: 'admin', password: 'senha-isolada-local' },
       });
@@ -68,6 +68,23 @@ const { ensureReplyKey } = require('../src/reply_keys');
       const save = page.locator('.checkuser-form').getByRole('button', { name: 'Aplicar tema', exact: true });
       await control.waitFor();
       assert.equal(await control.isChecked(), false);
+      const track = page.locator('.cu-switch-track');
+      assert.ok(await track.isVisible());
+      const thumb = () => track.evaluate(el => {
+        const style = getComputedStyle(el, '::after');
+        return { color: style.backgroundColor, position: Number.parseFloat(style.insetInlineStart) };
+      });
+      const off = await thumb();
+      assert.equal(off.color, 'rgb(196, 203, 213)');
+      await control.focus();
+      await control.press('Space');
+      assert.equal(await control.isChecked(), true);
+      const on = await thumb();
+      assert.equal(on.color, 'rgb(96, 213, 181)');
+      assert.ok(on.position > off.position);
+      await page.locator('.checkuser-control > span').first().click();
+      assert.equal(await control.isChecked(), false);
+      assert.deepEqual(await thumb(), off);
       const help = page.getByText('Compatibilidade e funcionamento', { exact: true });
       assert.ok(!await page.getByText('SSH + BHTTP clássico', { exact: true }).isVisible());
       await help.click();
@@ -123,6 +140,7 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openCheckUser();
       await control.waitFor();
       assert.equal(await control.isChecked(), true);
+      assert.deepEqual(await thumb(), on);
       assert.equal(await picked('custom').getAttribute('aria-pressed'), 'true');
       assert.ok(!await font.isVisible());
       await picked('custom').click();
