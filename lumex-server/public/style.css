@@ -1775,8 +1775,27 @@ body.category-dialog-open { overflow: hidden; }
 .checkuser-card p { line-height: 1.55; }
 .checkuser-form { display: grid; gap: .9rem; margin-top: .95rem; }
 .checkuser-form p { margin: 0; }
-.checkuser-control { display: flex; gap: .65rem; align-items: center; min-height: 2.75rem; font-weight: 600; }
-.checkuser-control input { width: 1.2rem; height: 1.2rem; margin: 0; flex: 0 0 auto; accent-color: var(--accent-2); }
+.checkuser-control { display: flex; justify-content: space-between; gap: .65rem; align-items: center; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.cu-switch { display: grid; place-items: center; position: relative; width: 3rem; height: 2.75rem; flex: 0 0 auto; }
+.cu-switch input { position: absolute; inset: 0; z-index: 1; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.cu-switch-track { position: relative; width: 100%; height: 1.35rem; border-radius: 2rem; background: #465060; border: 1px solid transparent; box-sizing: border-box; }
+.cu-switch-track::after { content: ""; position: absolute; top: 50%; inset-inline-start: .06rem; width: 1.6rem; height: 1.6rem; transform: translateY(-50%); border-radius: 50%; background: #c4cbd5; box-shadow: 0 2px 5px #0005; }
+.cu-switch input:checked + .cu-switch-track { background: #305753; }
+.cu-switch input:checked + .cu-switch-track::after { inset-inline-start: calc(100% - 1.66rem); background: #60d5b5; }
+.cu-switch input:focus-visible + .cu-switch-track { outline: 2px solid var(--info); outline-offset: 5px; }
+.cu-switch input:disabled { cursor: wait; }
+.cu-switch input:disabled + .cu-switch-track { opacity: .65; }
+@media (prefers-reduced-motion: no-preference) {
+  .cu-switch-track { transition: background-color .16s ease; }
+  .cu-switch-track::after { transition: background-color .16s ease, inset-inline-start .16s ease; }
+}
+@media (forced-colors: active) {
+  .cu-switch-track { forced-color-adjust: none; background: Canvas; border-color: ButtonText; }
+  .cu-switch-track::after { background: ButtonText; }
+  .cu-switch input:checked + .cu-switch-track { background: Highlight; }
+  .cu-switch input:checked + .cu-switch-track::after { background: HighlightText; }
+  .cu-switch input:focus-visible + .cu-switch-track { outline-color: Highlight; }
+}
 .checkuser-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .8rem; }
 .checkuser-status { font-size: .82rem; }
 .cu-appearance { display: grid; gap: .7rem; min-width: 0; border-top: 1px solid var(--line); padding-top: .85rem; }
