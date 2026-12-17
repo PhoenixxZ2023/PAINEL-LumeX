@@ -72,6 +72,26 @@ const { ensureReplyKey } = require('../src/reply_keys');
       assert.match(await page.locator('.checkuser-card').textContent(), /BHTTP v2 não é compatível/);
       assert.match(await page.locator('.checkuser-card').textContent(), /Não abre outra porta/);
       assert.equal(await save.isDisabled(), true);
+      const styles = page.getByLabel('Estilo do aviso');
+      const preview = page.locator('.cu-preview');
+      assert.equal(await styles.inputValue(), width === 390 ? 'default' : 'custom');
+      for (const [style, label] of [['aurora', 'Conectado'], ['cartao_lx', 'Minha conta'], ['orbita', 'Conta conectada']]) {
+        await styles.selectOption(style);
+        assert.equal(await preview.getAttribute('data-preset'), style);
+        await preview.getByText(label, { exact: true }).waitFor();
+        assert.ok(!await page.getByLabel('Fonte', { exact: true }).isVisible());
+      }
+      await styles.selectOption('custom');
+      const font = page.getByLabel('Fonte', { exact: true });
+      assert.equal(await font.locator('option').count(), 5);
+      await font.selectOption('serif');
+      await page.locator('#checkuserWidth').fill('91');
+      await page.locator('#checkuserHeight').fill('340');
+      await page.getByLabel('Data de vencimento', { exact: true }).fill('#ffaa66');
+      await page.getByLabel('Nome do usuário', { exact: true }).fill('#eeccee');
+      assert.equal(await preview.locator('.cu-date').evaluate(el => getComputedStyle(el).color), 'rgb(255, 170, 102)');
+      assert.equal(await preview.locator('.cu-user').evaluate(el => getComputedStyle(el).color), 'rgb(238, 204, 238)');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       await control.check();
       await save.click();
       await page.getByText('Status: ativado', { exact: true }).waitFor();
@@ -79,13 +99,19 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openCheckUser();
       await control.waitFor();
       assert.equal(await control.isChecked(), true);
+      assert.equal(await styles.inputValue(), 'custom');
+      assert.equal(await font.inputValue(), 'serif');
+      assert.equal(await page.locator('#checkuserWidth').inputValue(), '91');
+      assert.equal(await page.locator('#checkuserHeight').inputValue(), '340');
+      assert.equal(await page.getByLabel('Data de vencimento', { exact: true }).inputValue(), '#ffaa66');
       await control.uncheck();
       await save.click();
       await page.getByText('Status: desativado', { exact: true }).waitFor();
+      assert.equal(await styles.inputValue(), 'custom');
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('CheckUser: ativar/desativar e persistência verificados em 390 e 1366 px.');
+    console.log('CheckUser: estilos, personalização, prévia ao vivo e persistência verificados em 390 e 1366 px.');
   } finally {
     await browser?.close();
     child.kill();

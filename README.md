@@ -329,10 +329,24 @@ VPS-MANAGER para a conta autenticada.
   (normalmente 22).
 - **SSH + BHTTP clássico (`SSH_BHTTP`):** usa a sessão SSH dentro da conexão
   BHTTP, na porta BHTTP já configurada no perfil.
-- **BHTTP v2 (`SSH_BHTTP2`) e demais modos:** não suportados nesta versão.
+- **HCR 2.0, HCR Forjado e HCR Game:** suportados a partir do LumeX VPN
+  5.0.53. A consulta usa a sessão SSH dentro da conexão HCR.
+- **BHTTP v2 (`SSH_BHTTP2`) e demais modos:** não suportados pelo CheckUser.
 
-O painel publica somente `checkUserEnabled` como booleano no pacote móvel
-assinado (`GetMobileBundle`); não recebe os dados da conta. Não há porta extra,
+Em **Aparência do modal**, o administrador escolhe **Padrão**, **Aurora**,
+**Cartão LX**, **Órbita** ou **Personalizar**. A última opção libera cinco
+fontes, largura, altura mínima e cores do modal, inclusive data, usuário,
+limite e botão OK. A prévia usa dados fictícios. Salve e atualize os perfis
+no app; a aparência não altera a autorização da consulta. O app 5.0.54 ou
+mais recente aplica a aparência; versões anteriores continuam com o layout
+original.
+
+Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
+5.0.54 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+mesma chave da instalação anterior para instalar por cima.
+
+O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a
+aparência do CheckUser. O painel não recebe os dados da conta. Não há porta extra,
 URL pública nem senha separada para CheckUser. O controle do painel não instala
 nem ativa o serviço no VPS e não altera as regras de vencimento ou limite.
 Se a consulta não estiver disponível, a VPN permanece funcionando sem mostrar

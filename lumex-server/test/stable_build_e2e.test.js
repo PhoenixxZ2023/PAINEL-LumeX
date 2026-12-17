@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.54 CheckUser estilos ARM64 compacta', env: 'LUMEX_TEST_APK_554_COMPACT', name: 'LumeX-VPN-5.0.54-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.54/, version: '5.0.54', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true,
+  },
+  {
     title: 'base 5.0.53 CheckUser HCR ARM64 compacta', env: 'LUMEX_TEST_APK_553_COMPACT', name: 'LumeX-VPN-5.0.53-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 5\.0\.53/, version: '5.0.53', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true,
   },
@@ -348,14 +352,25 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'utf8'), 'upload incompleto');
   }
 
+  const checkUserAppearance = {
+    preset: 'custom', font: 'serif', width: 88, minHeight: 360,
+    colors: { background: '#161e31', title: '#ffffff', text: '#e7edf9',
+      date: '#ffd18f', button: '#31d5ff', buttonText: '#06102a',
+      username: '#c3f7bd', limit: '#d9c7ff' },
+  };
   if (variant.checkUserHcr) {
     const current = await (await request('/api/checkuser')).json();
     assert.equal(current.checkUserEnabled, false);
     const enabled = await (await request('/api/checkuser', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
-      body: JSON.stringify({ checkUserEnabled: true }),
+      body: JSON.stringify({ checkUserEnabled: true,
+        ...(variant.checkUserAppearance ? { checkUserAppearance } : {}) }),
     })).json();
     assert.equal(enabled.checkUserEnabled, true);
+    if (variant.checkUserAppearance) {
+      assert.equal(enabled.checkUserAppearance.preset, 'custom');
+      assert.equal(enabled.checkUserAppearance.colors.date.toLowerCase(), checkUserAppearance.colors.date);
+    }
   }
 
   if (variant.hcrGame) {
@@ -427,6 +442,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.match(badging, /^package: name='com\.phoenixxz2023\.lumex\.vpn'/m);
   assert.ok(badging.split('\n')[0].includes("versionName='" + variant.version + "'"));
   assert.match(badging, /^package: .*compileSdkVersion='36'/m);
+  if (variant.checkUserAppearance) assert.match(badging, /^package: .*versionCode='554'/m);
   if (variant.launcher) {
     const app = badging.split('\n').find(line => line.startsWith('application: '));
     assert.ok(app && app.includes(variant.launcher), badging);
@@ -440,7 +456,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.ok(manifest.split('\n').some(line => line.includes('android:icon(') && line.endsWith('=@' + iconId)));
     assert.ok(!badging.includes('application-debuggable'));
   }
-  if (variant.version === '5.0.49') {
+  if (variant.version === '5.0.49' || variant.checkUserAppearance) {
     const abi = badging.split('\n').find(line => line.startsWith('native-code:'));
     assert.ok(abi.includes('arm64-v8a'));
     assert.equal(abi.includes('armeabi-v7a'), !variant.arm64);
@@ -517,6 +533,11 @@ with ZipFile(sys.argv[1]) as z:
     const mobile = JSON.parse(bundle.data);
     assert.equal(mobile.checkUserEnabled, true);
     assert.equal(mobile.profiles[3].mode, 'SSH_HCR2');
+    if (variant.checkUserAppearance) {
+      const style = mobile.checkUserAppearance;
+      for (const prop of ['preset', 'font', 'width', 'minHeight']) assert.equal(style[prop], checkUserAppearance[prop]);
+      for (const [name, color] of Object.entries(checkUserAppearance.colors)) assert.equal(style.colors[name].toLowerCase(), color, name);
+    }
   }
   if (variant.hcrGame) {
     const profile = JSON.parse(bundle.data).profiles[1];

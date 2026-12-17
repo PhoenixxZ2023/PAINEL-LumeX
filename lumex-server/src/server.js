@@ -258,7 +258,7 @@ async function startGrpc() {
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           endpoints: readJsonArray('cdns'),
           texts: readJsonArray('texts'),
-          checkUserEnabled: checkUserSettings.enabled()
+          ...checkUserSettings.mobileSettings()
         });
         attachSignature(call, data);
         callback(null, { data });
@@ -312,7 +312,7 @@ async function startGrpc() {
           configs: readJsonArray('configs'),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           cdns: readJsonArray('cdns'),
-          checkUserEnabled: checkUserSettings.enabled(),
+          ...checkUserSettings.mobileSettings(),
         });
         const hash = sha256Hex(combined);
         attachSignature(call, hash);

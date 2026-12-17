@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
-const { CheckUserSettings } = require('../src/checkuser_settings');
+const { CheckUserSettings, defaultAppearance } = require('../src/checkuser_settings');
 const { ensureReplyKey } = require('../src/reply_keys');
 
 const temp = t => {
@@ -40,6 +40,28 @@ test('CheckUser padrão desligado, controle global persistente e revisão concor
   restarted.update({ checkUserEnabled: false }, '"' + enabled.revision + '"');
   assert.equal(store.enabled(), false);
   assert.equal(fs.statSync(store.file).mode & 0o777, 0o600);
+});
+
+test('A aparência permite somente presets, fontes, dimensões e cores válidos', t => {
+  const store = new CheckUserSettings(temp(t));
+  fs.writeFileSync(store.file, '{"checkUserEnabled":true}', { mode: 0o600 });
+  const legacy = store.read();
+  assert.equal(legacy.checkUserEnabled, true);
+  assert.deepEqual(legacy.checkUserAppearance, defaultAppearance());
+  const appearance = { ...defaultAppearance(), preset: 'custom', minHeight: 480, width: 82 };
+  appearance.colors.username = '#a1b2c3';
+  appearance.colors.limit = '#defABC';
+  const revision = '"' + legacy.revision + '"';
+  for (const changes of [{ preset: 'glass' }, { font: 'remote-ttf' }, { width: '92' }, { width: 97 },
+    { minHeight: 239 }, { minHeight: 300.5 }, { colors: { ...appearance.colors, date: 'red' } },
+    { colors: { ...appearance.colors, username: 'url(/)' } }, { colors: { ...appearance.colors, arbitrary: '#ffffff' } }]) {
+    assert.throws(() => store.update({ checkUserEnabled: true, checkUserAppearance: { ...appearance, ...changes } }, revision), { status: 400 });
+  }
+  const saved = store.update({ checkUserEnabled: true, checkUserAppearance: appearance }, revision);
+  assert.deepEqual(saved.checkUserAppearance, appearance);
+  const toggle = store.update({ checkUserEnabled: false }, '"' + saved.revision + '"');
+  assert.deepEqual(toggle.checkUserAppearance, appearance);
+  assert.deepEqual(store.mobileSettings(), { checkUserEnabled: false, checkUserAppearance: appearance });
 });
 
 test('Tema não pode sobrescrever CheckUser e configuração inválida não ativa o app', t => {
@@ -134,16 +156,22 @@ test('Painel autenticado entrega CheckUser como booleano assinado e atualiza o h
     });
     rpc.on('metadata', value => { metadata = value; });
   });
-  const bundle = async expected => {
+  const bundle = async (expected, appearance = defaultAppearance()) => {
     const { value, metadata } = await call(config, 'getMobileBundle');
     assert.ok(verify('sha256', Buffer.from(value.data), publicKey,
       Buffer.from(metadata.get('x-reply-sig')[0], 'base64')));
     const payload = JSON.parse(value.data);
     assert.equal(payload.checkUserEnabled, expected);
+    assert.deepEqual(payload.checkUserAppearance, appearance);
+    // 5.0.53 lê os campos conhecidos do envelope e ignora extensões de aparência.
+    const { profiles, theme, categories, endpoints, texts, checkUserEnabled } = payload;
+    assert.ok([profiles, theme, categories, endpoints, texts].every(Array.isArray));
+    assert.equal(checkUserEnabled, expected);
     // A opção não altera a lista de perfis nem ativa BHTTP v2 como transporte do CheckUser.
     assert.deepEqual(payload.profiles.map(profile => profile.mode), modes);
     const { value: legacy } = await call(appConfig, 'getAppConfig');
     assert.equal(legacy.data.find(row => row.name === 'CHECKUSER_ENABLED').bool_value, expected);
+    assert.ok(!legacy.data.some(row => row.name === 'CHECKUSER_APPEARANCE'));
   };
   await bundle(false);
   const earlierHash = (await call(config, 'getHash')).value.hash;
@@ -154,6 +182,24 @@ test('Painel autenticado entrega CheckUser como booleano assinado e atualiza o h
   assert.notEqual((await call(config, 'getHash')).value.hash, earlierHash);
   assert.equal((await request('PUT', { checkUserEnabled: false }, initial.revision)).status, 412);
   assert.equal((await request('PUT', { checkUserEnabled: 'false' }, enabled.revision)).status, 400);
-  assert.equal((await request('PUT', { checkUserEnabled: false }, enabled.revision)).status, 200);
-  await bundle(false);
+  const beforeStyle = (await call(config, 'getHash')).value.hash;
+  const appearance = { ...defaultAppearance(), preset: 'custom', font: 'serif', width: 91, minHeight: 342 };
+  appearance.colors.username = '#ffd588';
+  appearance.colors.limit = '#e8b6ff';
+  const styled = await request('PUT', { checkUserEnabled: true, checkUserAppearance: appearance }, enabled.revision);
+  assert.equal(styled.status, 200);
+  const styledState = await styled.json();
+  await bundle(true, appearance);
+  assert.notEqual((await call(config, 'getHash')).value.hash, beforeStyle);
+
+  const themes = await (await fetch(origin + '/api/app-themes', { headers: { Cookie } })).json();
+  const themeEdit = await fetch(origin + '/api/app-themes', {
+    method: 'POST',
+    headers: { Cookie, 'Content-Type': 'application/json', 'If-Match': '"' + themes.revision + '"' },
+    body: JSON.stringify({ name: 'Tema de teste', appConfigs: [{ name: 'CHECKUSER_APPEARANCE', type: 'STRING', value: 'não substitui' }] }),
+  });
+  assert.equal(themeEdit.status, 200, await themeEdit.clone().text());
+  await bundle(true, appearance);
+  assert.equal((await request('PUT', { checkUserEnabled: false }, styledState.revision)).status, 200);
+  await bundle(false, appearance);
 });

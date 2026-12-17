@@ -2,8 +2,32 @@ const path = require('node:path');
 const { DataError, commit, parse, requireRevision, snapshot, isRecord } = require('./json_store');
 
 const FLAG = 'CHECKUSER_ENABLED';
-const valid = value => isRecord(value) && Object.keys(value).length === 1 &&
-  Object.hasOwn(value, 'checkUserEnabled') && typeof value.checkUserEnabled === 'boolean';
+const PRESETS = ['default', 'aurora', 'cartao_lx', 'orbita', 'custom'];
+const FONTS = ['system', 'sans', 'serif', 'mono', 'condensed'];
+const DEFAULT_COLORS = {
+  background: '#101b2c', title: '#f8fafc', text: '#cdd6e5',
+  date: '#6ef1ef', button: '#32dde7', buttonText: '#071323',
+};
+const colorKeys = Object.keys(DEFAULT_COLORS);
+const extraColors = ['username', 'limit'];
+const validColors = value => isRecord(value) &&
+  colorKeys.every(key => Object.hasOwn(value, key)) &&
+  Object.keys(value).every(key => (colorKeys.includes(key) || extraColors.includes(key)) &&
+    typeof value[key] === 'string' && /^#[0-9a-f]{6}$/i.test(value[key]));
+function defaultAppearance() {
+  return { preset: 'default', font: 'system', width: 90, minHeight: 300, colors: { ...DEFAULT_COLORS } };
+}
+const ownKeys = (value, keys) => isRecord(value) && Object.keys(value).length === keys.length &&
+  keys.every(key => Object.hasOwn(value, key));
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const validAppearance = value => ownKeys(value, ['preset', 'font', 'width', 'minHeight', 'colors']) &&
+  PRESETS.includes(value.preset) && FONTS.includes(value.font) &&
+  integer(value.width, 80, 96) && integer(value.minHeight, 240, 480) &&
+  validColors(value.colors);
+const valid = value => isRecord(value) && Object.hasOwn(value, 'checkUserEnabled') &&
+  typeof value.checkUserEnabled === 'boolean' &&
+  (ownKeys(value, ['checkUserEnabled']) ||
+    (ownKeys(value, ['checkUserEnabled', 'checkUserAppearance']) && validAppearance(value.checkUserAppearance)));
 
 class CheckUserSettings {
   constructor(dataDir) {
@@ -13,23 +37,33 @@ class CheckUserSettings {
   read() {
     const snap = snapshot(this.file);
     const data = parse(snap, { checkUserEnabled: false }, valid);
-    return { ...data, revision: snap.revision };
+    return { checkUserAppearance: defaultAppearance(), ...data, revision: snap.revision };
   }
 
-  enabled() {
+  mobileSettings() {
     // Uma configuração indisponível ou inválida nunca ativa a consulta no app.
-    try { return this.read().checkUserEnabled; }
-    catch (_) { return false; }
+    try {
+      const { revision, ...settings } = this.read();
+      return settings;
+    } catch (_) {
+      return { checkUserEnabled: false, checkUserAppearance: defaultAppearance() };
+    }
   }
+
+  enabled() { return this.mobileSettings().checkUserEnabled; }
 
   update(data, revision) {
-    if (!valid(data)) throw new DataError(400, 'Informe checkUserEnabled como verdadeiro ou falso.');
+    if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Confira a opção de ativação, o estilo e as cores.');
     const snap = snapshot(this.file);
     requireRevision(revision, snap.revision);
+    let previous = {};
     let previousValid = true;
-    try { parse(snap, { checkUserEnabled: false }, valid); }
+    try { previous = parse(snap, { checkUserEnabled: false }, valid); }
     catch (_) { previousValid = false; }
-    return { ...data, revision: commit(this.file, snap, data, previousValid) };
+    // O cliente antigo salva apenas o botão de ativar e não deve apagar a aparência.
+    const next = { ...previous, ...data };
+    return { checkUserAppearance: defaultAppearance(), ...next,
+      revision: commit(this.file, snap, next, previousValid) };
   }
 
   mobileAppConfigs(rows) {
@@ -41,4 +75,4 @@ class CheckUserSettings {
   }
 }
 
-module.exports = { CheckUserSettings };
+module.exports = { CheckUserSettings, defaultAppearance };
