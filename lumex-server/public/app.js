@@ -309,6 +309,93 @@
     }
   }
 
+  const checkUserPresets = {
+    default: 'Padrão', aurora: 'Aurora', cartao_lx: 'Cartão LX', orbita: 'Órbita', custom: 'Personalizar',
+  };
+  const checkUserFonts = {
+    system: ['Sistema', 'system-ui, sans-serif'], sans: ['Sem serifa', 'Arial, sans-serif'],
+    serif: ['Serifada', 'Georgia, serif'], mono: ['Monoespaçada', '"Courier New", monospace'],
+    condensed: ['Condensada', '"Arial Narrow", "Liberation Sans Narrow", sans-serif'],
+  };
+  const checkUserColors = {
+    background: ['Fundo do modal', '#101b2c'], title: ['Título', '#f8fafc'],
+    text: ['Rótulos e dias restantes', '#cdd6e5'], username: ['Nome do usuário', '#cdd6e5'],
+    date: ['Data de vencimento', '#6ef1ef'], limit: ['Limite de conexões', '#cdd6e5'],
+    button: ['Fundo do botão OK', '#32dde7'], buttonText: ['Texto do botão OK', '#071323'],
+  };
+  const checkUserPreviewMarkup = {
+    default: '<div class="cu-head">CheckUser LumeX</div><div class="cu-demo-list"><div><span>Usuário</span><strong class="cu-user">cliente01</strong></div><div><span>Vencimento</span><strong class="cu-date">07/10/2027<small>Faltam 25 dias</small></strong></div><div><span>Limite</span><strong class="cu-limit">4 conexões</strong></div></div>',
+    aurora: '<div class="cu-aurora-icon" aria-hidden="true">✓</div><div class="cu-head">Conectado</div><div class="cu-demo-list"><div><span>Usuário</span><strong class="cu-user">cliente01</strong></div><div><span>Vencimento</span><strong class="cu-date">07/10/2027<small>Faltam 25 dias</small></strong></div><div><span>Limite</span><strong class="cu-limit">4 conexões</strong></div></div>',
+    cartao_lx: '<div class="cu-monogram" aria-hidden="true">LX</div><div class="cu-head">Minha conta</div><div class="cu-lx-date">Vencimento<strong class="cu-date">07/10/2027<small>Faltam 25 dias</small></strong></div><div class="cu-lx-grid"><div><span>Usuário</span><strong class="cu-user">cliente01</strong></div><div><span>Limite</span><strong class="cu-limit">4 conexões</strong></div></div>',
+    orbita: '<div class="cu-grip" aria-hidden="true"></div><div class="cu-head">Conta conectada</div><div class="cu-ring cu-limit"><strong>4</strong><span>conexões</span></div><div class="cu-demo-list"><div><span>Usuário</span><strong class="cu-user">cliente01</strong></div><div><span>Vencimento</span><strong class="cu-date">07/10/2027<small>Faltam 25 dias</small></strong></div></div>',
+  };
+
+  function setupCheckUserAppearance(form, initial, changed) {
+    const preset = $('#checkuserPreset', form);
+    const custom = $('.cu-custom', form);
+    const font = $('#checkuserFont', form);
+    const width = $('#checkuserWidth', form);
+    const height = $('#checkuserHeight', form);
+    const preview = $('.cu-preview', form);
+    const colorInputs = Object.fromEntries(Object.keys(checkUserColors).map(key => [key, $('[data-cu-color="' + key + '"]', form)]));
+    const controls = [preset, font, width, height, ...Object.values(colorInputs), $('.cu-reset', form)];
+    const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    function load(value = {}) {
+      preset.value = Object.hasOwn(checkUserPresets, value.preset) ? value.preset : 'default';
+      font.value = Object.hasOwn(checkUserFonts, value.font) ? value.font : 'system';
+      width.value = value.width ?? 90;
+      height.value = value.minHeight ?? 300;
+      for (const [key, el] of Object.entries(colorInputs)) {
+        const color = value.colors?.[key] ?? (['username', 'limit'].includes(key) ? value.colors?.text : undefined);
+        el.value = hex(color) ? color : checkUserColors[key][1];
+      }
+      render();
+    }
+    const read = () => ({
+      preset: preset.value, font: font.value, width: Number(width.value), minHeight: Number(height.value),
+      colors: Object.fromEntries(Object.entries(colorInputs).map(([key, el]) => [key, el.value])),
+    });
+    const luminance = hexColor => {
+      const channels = [1, 3, 5].map(i => Number.parseInt(hexColor.slice(i, i + 2), 16) / 255)
+        .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+      return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+    };
+    const contrast = (foreground, background) => {
+      const a = luminance(foreground), b = luminance(background);
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    };
+    const readable = (foreground, background) => contrast(foreground, background) >= 4.5 ? foreground :
+      contrast('#000000', background) >= contrast('#ffffff', background) ? '#000000' : '#ffffff';
+    function render() {
+      const design = read();
+      const personalized = design.preset === 'custom';
+      custom.hidden = !personalized;
+      $('#checkuserWidthValue', form).textContent = design.width + '%';
+      $('#checkuserHeightValue', form).textContent = design.minHeight + ' dp';
+      preview.dataset.preset = design.preset;
+      preview.setAttribute('aria-label', 'Prévia do CheckUser: ' + checkUserPresets[design.preset]);
+      const body = checkUserPreviewMarkup[design.preset] || checkUserPreviewMarkup.default;
+      preview.innerHTML = '<div class="cu-sample">' + body + '<div class="cu-demo-ok" aria-hidden="true">OK</div></div>';
+      preview.removeAttribute('style');
+      if (personalized) {
+        preview.style.setProperty('--cu-font', checkUserFonts[design.font][1]);
+        preview.style.setProperty('--cu-width', design.width + '%');
+        // A tela de comparação tem escala reduzida: um dp do modal corresponde a .7 px aqui.
+        preview.style.setProperty('--cu-height', Math.round(design.minHeight * .7) + 'px');
+        const { colors } = design;
+        for (const [key, color] of Object.entries(colors)) {
+          const reference = key === 'buttonText' ? colors.button : colors.background;
+          if (hex(color)) preview.style.setProperty('--cu-' + key,
+            key === 'background' || key === 'button' ? color : readable(color, reference));
+        }
+      }
+    }
+    for (const el of controls) el.addEventListener('input', () => { render(); changed(); });
+    $('.cu-reset', form).addEventListener('click', () => { load({ preset: 'custom' }); changed(); });
+    load(initial);
+    return { read, load, disable: state => { controls.forEach(el => { el.disabled = state; }); } };
+  }
+
   async function loadCheckUser(token) {
     const editor = $('#editor');
     editor.innerHTML = '<p class="muted" role="status">Carregando CheckUser…</p>';
@@ -326,6 +413,29 @@
           Permitir CheckUser no aplicativo
         </label>
         <p class="muted">Usa a sessão SSH do perfil, sem enviar a senha ao CheckUser. Não abre outra porta: no SSH direto, usa a porta SSH configurada; no BHTTP clássico e nos HCRs, usa a porta do transporte configurada no perfil. Não instala o serviço na VPS.</p>
+        <div class="cu-appearance">
+          <div class="cu-config">
+            <label for="checkuserPreset">Estilo do aviso</label>
+            <select id="checkuserPreset">${Object.entries(checkUserPresets).map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
+            <p class="muted">Os novos estilos aparecem no LumeX VPN 5.0.54 ou superior. Versões anteriores mantêm o Padrão.</p>
+            <fieldset class="cu-custom" hidden>
+              <legend>Personalizar modal</legend>
+              <label for="checkuserFont">Fonte</label>
+              <select id="checkuserFont">${Object.entries(checkUserFonts).map(([id, [name]]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
+              <label for="checkuserWidth">Largura <output id="checkuserWidthValue" for="checkuserWidth"></output></label>
+              <input id="checkuserWidth" type="range" min="80" max="96" step="1">
+              <label for="checkuserHeight">Altura mínima <output id="checkuserHeightValue" for="checkuserHeight"></output></label>
+              <input id="checkuserHeight" type="range" min="240" max="480" step="1">
+              <div class="cu-colors">${Object.entries(checkUserColors).map(([key, [label]]) => '<label>' + label + '<input type="color" data-cu-color="' + key + '"></label>').join('')}</div>
+              <button type="button" class="btn cu-reset">Restaurar visual</button>
+              <p class="muted">A altura cresce quando necessário. Cores de texto com pouco contraste aparecem em preto ou branco para manter a leitura.</p>
+            </fieldset>
+          </div>
+          <figure class="cu-figure">
+            <figcaption>Prévia ao vivo <span class="muted">· Dados de exemplo</span></figcaption>
+            <div class="cu-preview" role="group"></div>
+          </figure>
+        </div>
         <div class="checkuser-actions">
           <button type="submit" class="btn primary" disabled>Salvar</button>
           <span class="muted checkuser-status" role="status"></span>
@@ -338,35 +448,47 @@
     const status = $('.checkuser-status', form);
     const showState = () => { status.textContent = saved ? 'Status: ativado' : 'Status: desativado'; };
     showState();
-    toggle.addEventListener('change', () => {
-      button.disabled = toggle.checked === saved;
-      if (button.disabled) showState();
-      else status.textContent = 'Alteração não salva.';
-    });
+    let saving = false;
+    let savedAppearance;
+    const changed = () => {
+      const dirty = toggle.checked !== saved || JSON.stringify(appearance.read()) !== savedAppearance;
+      button.disabled = saving || !dirty;
+      if (!dirty) showState();
+      else if (!saving) status.textContent = 'Alteração não salva.';
+    };
+    const appearance = setupCheckUserAppearance(form, state.checkUserAppearance, changed);
+    savedAppearance = JSON.stringify(appearance.read());
+    toggle.addEventListener('change', changed);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;
       const enabled = toggle.checked;
+      saving = true;
       button.disabled = toggle.disabled = true;
+      appearance.disable(true);
       try {
         const next = await api('/api/checkuser', {
           method: 'PUT', headers: revisionHeaders(revision),
-          body: JSON.stringify({ checkUserEnabled: enabled }),
+          body: JSON.stringify({ checkUserEnabled: enabled, checkUserAppearance: appearance.read() }),
         });
         if (token !== buildWatchToken || current !== 'checkuser') return;
         saved = next.checkUserEnabled === true;
         revision = next.revision;
         toggle.checked = saved;
+        appearance.load(next.checkUserAppearance);
+        savedAppearance = JSON.stringify(appearance.read());
         showState();
-        toast('CheckUser ' + (saved ? 'ativado' : 'desativado') + '.', 'ok');
+        toast('Configuração do CheckUser salva.', 'ok');
       } catch (e) {
         if (token !== buildWatchToken || current !== 'checkuser') return;
         toast('Não foi possível salvar: ' + e.message, 'err');
         status.textContent = 'Alteração não salva.';
         if (e.status === 412) return load();
       } finally {
+        saving = false;
         toggle.disabled = false;
-        button.disabled = toggle.checked === saved;
+        appearance.disable(false);
+        changed();
       }
     });
   }
