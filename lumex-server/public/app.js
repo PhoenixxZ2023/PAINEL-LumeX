@@ -312,6 +312,10 @@
   const checkUserPresets = {
     default: 'Padrão', aurora: 'Aurora', cartao_lx: 'Cartão LX', orbita: 'Órbita', custom: 'Personalizar',
   };
+  const checkUserTiles = {
+    default: ['Clássico', '≡'], aurora: ['Ciano', '✓'],
+    cartao_lx: ['Dourado', 'LX'], orbita: ['Lilás', '◉'],
+  };
   const checkUserFonts = {
     system: ['Sistema', 'system-ui, sans-serif'], sans: ['Sem serifa', 'Arial, sans-serif'],
     serif: ['Serifada', 'Georgia, serif'], mono: ['Monoespaçada', '"Courier New", monospace'],
@@ -331,17 +335,23 @@
   };
 
   function setupCheckUserAppearance(form, initial, changed) {
-    const preset = $('#checkuserPreset', form);
+    const choices = [...form.querySelectorAll('[data-cu-preset]')];
+    const customChoice = $('#checkuserCustomize', form);
+    const done = $('.cu-done', form);
+    const swatches = [...form.querySelectorAll('[data-cu-swatch]')];
+    let preset = 'default';
+    let editing = false;
     const custom = $('.cu-custom', form);
     const font = $('#checkuserFont', form);
     const width = $('#checkuserWidth', form);
     const height = $('#checkuserHeight', form);
     const preview = $('.cu-preview', form);
     const colorInputs = Object.fromEntries(Object.keys(checkUserColors).map(key => [key, $('[data-cu-color="' + key + '"]', form)]));
-    const controls = [preset, font, width, height, ...Object.values(colorInputs), $('.cu-reset', form)];
+    const controls = [...choices, font, width, height, ...Object.values(colorInputs), $('.cu-reset', form), done];
     const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-    function load(value = {}) {
-      preset.value = Object.hasOwn(checkUserPresets, value.preset) ? value.preset : 'default';
+    function load(value = {}, keepOpen = false) {
+      if (!keepOpen) editing = false;
+      preset = Object.hasOwn(checkUserPresets, value.preset) ? value.preset : 'default';
       font.value = Object.hasOwn(checkUserFonts, value.font) ? value.font : 'system';
       width.value = value.width ?? 90;
       height.value = value.minHeight ?? 300;
@@ -352,7 +362,7 @@
       render();
     }
     const read = () => ({
-      preset: preset.value, font: font.value, width: Number(width.value), minHeight: Number(height.value),
+      preset, font: font.value, width: Number(width.value), minHeight: Number(height.value),
       colors: Object.fromEntries(Object.entries(colorInputs).map(([key, el]) => [key, el.value])),
     });
     const luminance = hexColor => {
@@ -369,7 +379,10 @@
     function render() {
       const design = read();
       const personalized = design.preset === 'custom';
-      custom.hidden = !personalized;
+      custom.hidden = !personalized || !editing;
+      for (const choice of choices) choice.setAttribute('aria-pressed', String(choice.dataset.cuPreset === preset));
+      customChoice.setAttribute('aria-expanded', String(!custom.hidden));
+      for (const swatch of swatches) swatch.style.backgroundColor = design.colors[swatch.dataset.cuSwatch];
       $('#checkuserWidthValue', form).textContent = design.width + '%';
       $('#checkuserHeightValue', form).textContent = design.minHeight + ' dp';
       preview.dataset.preset = design.preset;
@@ -390,8 +403,21 @@
         }
       }
     }
-    for (const el of controls) el.addEventListener('input', () => { render(); changed(); });
-    $('.cu-reset', form).addEventListener('click', () => { load({ preset: 'custom' }); changed(); });
+    for (const choice of choices) choice.addEventListener('click', () => {
+      preset = choice.dataset.cuPreset;
+      editing = preset === 'custom';
+      render();
+      changed();
+    });
+    for (const el of [font, width, height, ...Object.values(colorInputs)]) {
+      el.addEventListener('input', () => { render(); changed(); });
+    }
+    done.addEventListener('click', () => {
+      editing = false;
+      render();
+      $('#checkuserPreviewTitle', form).focus();
+    });
+    $('.cu-reset', form).addEventListener('click', () => { load({ preset: 'custom' }, true); changed(); });
     load(initial);
     return { read, load, disable: state => { controls.forEach(el => { el.disabled = state; }); } };
   }
@@ -406,40 +432,69 @@
     let revision = state.revision;
     editor.innerHTML = `<section class="card checkuser-card" aria-labelledby="checkuserTitle">
       <h2 id="checkuserTitle">CheckUser LumeX</h2>
-      <p>Permite mostrar usuário, vencimento e limite nos perfis <strong>SSH direto</strong> e <strong>SSH + BHTTP clássico</strong>. A partir do app 5.0.53, também nos perfis <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. É necessário ter o CheckUser habilitado no VPS-MANAGER e no aplicativo. BHTTP v2 não é compatível com esta versão.</p>
+      <p class="muted">Mostre usuário, vencimento e limite de conexões no app.</p>
       <form class="checkuser-form">
         <label class="checkuser-control" for="checkuserEnabled">
           <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
           Permitir CheckUser no aplicativo
         </label>
-        <p class="muted">Usa a sessão SSH do perfil, sem enviar a senha ao CheckUser. Não abre outra porta: no SSH direto, usa a porta SSH configurada; no BHTTP clássico e nos HCRs, usa a porta do transporte configurada no perfil. Não instala o serviço na VPS.</p>
-        <div class="cu-appearance">
-          <div class="cu-config">
-            <label for="checkuserPreset">Estilo do aviso</label>
-            <select id="checkuserPreset">${Object.entries(checkUserPresets).map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
-            <p class="muted">Os novos estilos aparecem no LumeX VPN 5.0.54 ou superior. Versões anteriores mantêm o Padrão.</p>
-            <fieldset class="cu-custom" hidden>
-              <legend>Personalizar modal</legend>
-              <label for="checkuserFont">Fonte</label>
-              <select id="checkuserFont">${Object.entries(checkUserFonts).map(([id, [name]]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
-              <label for="checkuserWidth">Largura <output id="checkuserWidthValue" for="checkuserWidth"></output></label>
-              <input id="checkuserWidth" type="range" min="80" max="96" step="1">
-              <label for="checkuserHeight">Altura mínima <output id="checkuserHeightValue" for="checkuserHeight"></output></label>
-              <input id="checkuserHeight" type="range" min="240" max="480" step="1">
-              <div class="cu-colors">${Object.entries(checkUserColors).map(([key, [label]]) => '<label>' + label + '<input type="color" data-cu-color="' + key + '"></label>').join('')}</div>
-              <button type="button" class="btn cu-reset">Restaurar visual</button>
-              <p class="muted">A altura cresce quando necessário. Cores de texto com pouco contraste aparecem em preto ou branco para manter a leitura.</p>
-            </fieldset>
+        <section class="cu-appearance" aria-labelledby="checkuserGalleryTitle">
+          <div class="cu-section-head">
+            <h3 id="checkuserGalleryTitle">Estilos do aviso</h3>
+            <span class="cu-version">App 5.0.54+</span>
           </div>
-          <figure class="cu-figure">
-            <figcaption>Prévia ao vivo <span class="muted">· Dados de exemplo</span></figcaption>
-            <div class="cu-preview" role="group"></div>
-          </figure>
-        </div>
-        <div class="checkuser-actions">
-          <button type="submit" class="btn primary" disabled>Salvar</button>
-          <span class="muted checkuser-status" role="status"></span>
-        </div>
+          <div class="cu-choices" role="group" aria-label="Estilo do aviso">
+            ${Object.entries(checkUserTiles).map(([id, [detail, symbol]]) => `<button type="button" class="cu-tile" data-cu-preset="${id}" aria-pressed="false">
+              <span class="cu-tile-art" aria-hidden="true"><b>${symbol}</b><i></i><i></i></span>
+              <span class="cu-tile-copy"><strong>${checkUserPresets[id]}</strong><small>${detail}</small></span>
+              <span class="cu-tile-check" aria-hidden="true">✓</span>
+            </button>`).join('')}
+            <button type="button" class="cu-tile cu-personal" id="checkuserCustomize" data-cu-preset="custom" aria-pressed="false" aria-controls="checkuserCustom" aria-expanded="false">
+              <span class="cu-tile-copy"><strong>Personalizar</strong><small>Cores, fonte e tamanho</small></span>
+              <span class="cu-swatches" aria-hidden="true">${['background', 'title', 'date', 'button'].map(key => '<i data-cu-swatch="' + key + '"></i>').join('')}</span>
+              <span class="cu-tile-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <fieldset id="checkuserCustom" class="cu-custom" hidden>
+            <legend>Personalizar modal</legend>
+            <div class="cu-custom-fields">
+              <div class="cu-field cu-font">
+                <label for="checkuserFont">Fonte</label>
+                <select id="checkuserFont">${Object.entries(checkUserFonts).map(([id, [name]]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
+              </div>
+              <div class="cu-field">
+                <label for="checkuserWidth">Largura <output id="checkuserWidthValue" for="checkuserWidth"></output></label>
+                <input id="checkuserWidth" type="range" min="80" max="96" step="1">
+              </div>
+              <div class="cu-field">
+                <label for="checkuserHeight">Altura mín. <output id="checkuserHeightValue" for="checkuserHeight"></output></label>
+                <input id="checkuserHeight" type="range" min="240" max="480" step="1">
+              </div>
+            </div>
+            <div class="cu-colors">${Object.entries(checkUserColors).map(([key, [label]]) => '<label><input type="color" data-cu-color="' + key + '"><span>' + label + '</span></label>').join('')}</div>
+            <p class="muted">A prévia ajusta textos com pouco contraste para manter a leitura.</p>
+            <div class="cu-custom-actions">
+              <button type="button" class="btn cu-reset">Restaurar visual</button>
+              <button type="button" class="btn cu-done">OK</button>
+            </div>
+          </fieldset>
+          <section class="cu-apply" aria-labelledby="checkuserApplyTitle">
+            <div class="cu-section-head"><h3 id="checkuserApplyTitle">Aplicar tema</h3></div>
+            <figure class="cu-figure">
+              <figcaption id="checkuserPreviewTitle" tabindex="-1">Prévia ao vivo <span class="muted">· Dados de exemplo</span></figcaption>
+              <div class="cu-preview" role="group"></div>
+            </figure>
+            <div class="checkuser-actions">
+              <button type="submit" class="btn primary" disabled>Aplicar tema</button>
+              <span class="muted checkuser-status" role="status"></span>
+            </div>
+          </section>
+        </section>
+        <details class="cu-help muted">
+          <summary>Compatibilidade e funcionamento</summary>
+          <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. BHTTP v2 não é compatível. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
+          <p>Usa a sessão SSH do perfil sem enviar a senha ao CheckUser. Não abre outra porta nem instala o serviço na VPS.</p>
+        </details>
       </form>
     </section>`;
     const toggle = $('#checkuserEnabled', editor);

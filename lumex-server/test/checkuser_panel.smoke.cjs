@@ -45,7 +45,7 @@ const { ensureReplyKey } = require('../src/reply_keys');
       headless: true,
       args: lambda ? lambda.args : ['--no-sandbox'],
     });
-    for (const width of [390, 1366]) {
+    for (const width of [390, 320, 1366]) {
       const mobile = width < 900;
       const context = await browser.newContext({ viewport: { width, height: 810 }, isMobile: mobile, hasTouch: mobile });
       const login = await context.request.post(origin + '/api/auth/login', {
@@ -65,26 +65,40 @@ const { ensureReplyKey } = require('../src/reply_keys');
       };
       await openCheckUser();
       const control = page.getByRole('switch', { name: 'Permitir CheckUser no aplicativo' });
-      const save = page.locator('.checkuser-form').getByRole('button', { name: 'Salvar' });
+      const save = page.locator('.checkuser-form').getByRole('button', { name: 'Aplicar tema', exact: true });
       await control.waitFor();
       assert.equal(await control.isChecked(), false);
+      const help = page.getByText('Compatibilidade e funcionamento', { exact: true });
+      assert.ok(!await page.getByText('SSH + BHTTP clássico', { exact: true }).isVisible());
+      await help.click();
       assert.ok(await page.getByText('SSH + BHTTP clássico', { exact: true }).isVisible());
+      await help.click();
       assert.match(await page.locator('.checkuser-card').textContent(), /BHTTP v2 não é compatível/);
       assert.match(await page.locator('.checkuser-card').textContent(), /Não abre outra porta/);
       assert.equal(await save.isDisabled(), true);
-      const styles = page.getByLabel('Estilo do aviso');
+      const styles = page.getByRole('group', { name: 'Estilo do aviso', exact: true });
       const preview = page.locator('.cu-preview');
-      assert.equal(await styles.inputValue(), width === 390 ? 'default' : 'custom');
-      for (const [style, label] of [['aurora', 'Conectado'], ['cartao_lx', 'Minha conta'], ['orbita', 'Conta conectada']]) {
-        await styles.selectOption(style);
+      const picked = preset => styles.locator('[data-cu-preset="' + preset + '"]');
+      assert.equal(await styles.getByRole('button').count(), 5);
+      for (const style of ['default', 'aurora', 'cartao_lx', 'orbita', 'custom']) {
+        assert.ok(await picked(style).isVisible());
+      }
+      assert.equal(await picked(width === 390 ? 'default' : 'custom').getAttribute('aria-pressed'), 'true');
+      assert.equal(await picked('custom').getAttribute('aria-expanded'), 'false');
+      for (const [style, label] of [['default', 'CheckUser LumeX'], ['aurora', 'Conectado'], ['cartao_lx', 'Minha conta'], ['orbita', 'Conta conectada']]) {
+        await picked(style).click();
+        assert.equal(await picked(style).getAttribute('aria-pressed'), 'true');
+        assert.equal(await styles.locator('[aria-pressed=true]').count(), 1);
         assert.equal(await preview.getAttribute('data-preset'), style);
         await preview.getByText(label, { exact: true }).waitFor();
         assert.ok(!await page.getByLabel('Fonte', { exact: true }).isVisible());
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       }
-      await styles.selectOption('custom');
+      await picked('custom').click();
+      assert.equal(await picked('custom').getAttribute('aria-expanded'), 'true');
       const font = page.getByLabel('Fonte', { exact: true });
       assert.equal(await font.locator('option').count(), 5);
-      await font.selectOption('serif');
+      await font.selectOption(width === 390 ? 'serif' : 'mono');
       await page.locator('#checkuserWidth').fill('91');
       await page.locator('#checkuserHeight').fill('340');
       await page.getByLabel('Data de vencimento', { exact: true }).fill('#ffaa66');
@@ -92,6 +106,16 @@ const { ensureReplyKey } = require('../src/reply_keys');
       assert.equal(await preview.locator('.cu-date').evaluate(el => getComputedStyle(el).color), 'rgb(255, 170, 102)');
       assert.equal(await preview.locator('.cu-user').evaluate(el => getComputedStyle(el).color), 'rgb(238, 204, 238)');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      const previous = await (await context.request.get(origin + '/api/checkuser')).json();
+      await page.locator('.cu-custom').getByRole('button', { name: 'OK', exact: true }).click();
+      assert.equal(await picked('custom').getAttribute('aria-expanded'), 'false');
+      assert.ok(!await font.isVisible());
+      assert.ok(await preview.isVisible());
+      assert.equal(await preview.getAttribute('data-preset'), 'custom');
+      assert.equal(await preview.locator('.cu-date').evaluate(el => getComputedStyle(el).color), 'rgb(255, 170, 102)');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'checkuserPreviewTitle');
+      const unchanged = await (await context.request.get(origin + '/api/checkuser')).json();
+      assert.deepEqual(unchanged, previous, 'OK recolhe sem gravar');
       await control.check();
       await save.click();
       await page.getByText('Status: ativado', { exact: true }).waitFor();
@@ -99,19 +123,21 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openCheckUser();
       await control.waitFor();
       assert.equal(await control.isChecked(), true);
-      assert.equal(await styles.inputValue(), 'custom');
-      assert.equal(await font.inputValue(), 'serif');
+      assert.equal(await picked('custom').getAttribute('aria-pressed'), 'true');
+      assert.ok(!await font.isVisible());
+      await picked('custom').click();
+      assert.equal(await font.inputValue(), width === 390 ? 'serif' : 'mono');
       assert.equal(await page.locator('#checkuserWidth').inputValue(), '91');
       assert.equal(await page.locator('#checkuserHeight').inputValue(), '340');
       assert.equal(await page.getByLabel('Data de vencimento', { exact: true }).inputValue(), '#ffaa66');
       await control.uncheck();
       await save.click();
       await page.getByText('Status: desativado', { exact: true }).waitFor();
-      assert.equal(await styles.inputValue(), 'custom');
+      assert.equal(await picked('custom').getAttribute('aria-pressed'), 'true');
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('CheckUser: estilos, personalização, prévia ao vivo e persistência verificados em 390 e 1366 px.');
+    console.log('CheckUser: estilos, personalização, prévia ao vivo e persistência verificados em 320, 390 e 1366 px.');
   } finally {
     await browser?.close();
     child.kill();

@@ -341,6 +341,11 @@ no app; a aparência não altera a autorização da consulta. O app 5.0.54 ou
 mais recente aplica a aparência; versões anteriores continuam com o layout
 original.
 
+O painel exibe os quatro temas em cartões e mantém a prévia abaixo. Em
+**Personalizar**, ajuste fonte, largura, altura e cores; **OK** recolhe os
+ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
+CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
+
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
 5.0.54 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
