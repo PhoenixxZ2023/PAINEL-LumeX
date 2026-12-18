@@ -24,10 +24,30 @@ const validAppearance = value => ownKeys(value, ['preset', 'font', 'width', 'min
   PRESETS.includes(value.preset) && FONTS.includes(value.font) &&
   integer(value.width, 80, 96) && integer(value.minHeight, 240, 480) &&
   validColors(value.colors);
+function validLxprotoUrl(value) {
+  if (typeof value !== 'string' || value.length > 320 || /[^!-~]/.test(value)) return false;
+  // Valide a entrada bruta antes do URL: o parser normaliza caminhos, barras e portas.
+  const match = /^https:\/\/(\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9.-]+)(?::([1-9][0-9]{0,4}))?\/v1\/checkuser$/.exec(value);
+  if (!match || (match[2] && Number(match[2]) > 65535)) return false;
+  const [, host] = match;
+  if (!host.startsWith('[') &&
+      (host.length > 253 || !host.split('.').every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)))) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return host.startsWith('[') || url.hostname === host.toLowerCase();
+  } catch (_) {
+    return false;
+  }
+}
+const settingsKeys = ['checkUserEnabled', 'checkUserAppearance', 'checkUserLxprotoUrl'];
 const valid = value => isRecord(value) && Object.hasOwn(value, 'checkUserEnabled') &&
   typeof value.checkUserEnabled === 'boolean' &&
-  (ownKeys(value, ['checkUserEnabled']) ||
-    (ownKeys(value, ['checkUserEnabled', 'checkUserAppearance']) && validAppearance(value.checkUserAppearance)));
+  Object.keys(value).every(key => settingsKeys.includes(key)) &&
+  (!Object.hasOwn(value, 'checkUserAppearance') || validAppearance(value.checkUserAppearance)) &&
+  (!Object.hasOwn(value, 'checkUserLxprotoUrl') || value.checkUserLxprotoUrl === null ||
+    validLxprotoUrl(value.checkUserLxprotoUrl));
 
 class CheckUserSettings {
   constructor(dataDir) {
@@ -43,7 +63,8 @@ class CheckUserSettings {
   mobileSettings() {
     // Uma configuração indisponível ou inválida nunca ativa a consulta no app.
     try {
-      const { revision, ...settings } = this.read();
+      const { revision, checkUserLxprotoUrl, ...settings } = this.read();
+      if (settings.checkUserEnabled && checkUserLxprotoUrl) settings.checkUserLxprotoUrl = checkUserLxprotoUrl;
       return settings;
     } catch (_) {
       return { checkUserEnabled: false, checkUserAppearance: defaultAppearance() };
@@ -53,15 +74,16 @@ class CheckUserSettings {
   enabled() { return this.mobileSettings().checkUserEnabled; }
 
   update(data, revision) {
-    if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Confira a opção de ativação, o estilo e as cores.');
+    if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Use uma URL HTTPS terminada em /v1/checkuser, sem credenciais ou parâmetros. Confira também a opção de ativação e o estilo.');
     const snap = snapshot(this.file);
     requireRevision(revision, snap.revision);
     let previous = {};
     let previousValid = true;
     try { previous = parse(snap, { checkUserEnabled: false }, valid); }
     catch (_) { previousValid = false; }
-    // O cliente antigo salva apenas o botão de ativar e não deve apagar a aparência.
+    // Um painel antigo pode salvar apenas a chave ou o tema; mantenha a URL nesse caso.
     const next = { ...previous, ...data };
+    if (next.checkUserLxprotoUrl === null) delete next.checkUserLxprotoUrl;
     return { checkUserAppearance: defaultAppearance(), ...next,
       revision: commit(this.file, snap, next, previousValid) };
   }

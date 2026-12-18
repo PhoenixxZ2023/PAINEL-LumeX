@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 5.0.57 CheckUser LXPROTO ARM64 compacta', env: 'LUMEX_TEST_APK_557_COMPACT', name: 'LumeX-VPN-5.0.57-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.57/, version: '5.0.57', versionCode: 557, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 5.0.54 CheckUser estilos ARM64 compacta', env: 'LUMEX_TEST_APK_554_COMPACT', name: 'LumeX-VPN-5.0.54-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 5\.0\.54/, version: '5.0.54', optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true,
   },
@@ -358,13 +362,21 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
       date: '#ffd18f', button: '#31d5ff', buttonText: '#06102a',
       username: '#c3f7bd', limit: '#d9c7ff' },
   };
+  let lxprotoUrl = 'https://checkuser.example.test:2053/v1/checkuser';
+  let wireRun;
+  if (variant.checkUserLxproto && process.env.LUMEX_LXPROTO_WIRE_FIXTURE) {
+    wireRun = await require(process.env.LUMEX_LXPROTO_WIRE_FIXTURE)
+      .prepare({ root, certsDir, keysDir, t, freePort, poll });
+    lxprotoUrl = wireRun.url;
+  }
   if (variant.checkUserHcr) {
     const current = await (await request('/api/checkuser')).json();
     assert.equal(current.checkUserEnabled, false);
     const enabled = await (await request('/api/checkuser', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
       body: JSON.stringify({ checkUserEnabled: true,
-        ...(variant.checkUserAppearance ? { checkUserAppearance } : {}) }),
+        ...(variant.checkUserAppearance ? { checkUserAppearance } : {}),
+        ...(variant.checkUserLxproto ? { checkUserLxprotoUrl: lxprotoUrl } : {}) }),
     })).json();
     assert.equal(enabled.checkUserEnabled, true);
     if (variant.checkUserAppearance) {
@@ -381,6 +393,14 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     const additional = variant.forjado ? [{ ...game, id: 3, name: 'HCR FORJADO E2E', mode: 'SSH_HCR_FORJADO',
       server: { host: 'forjado.example.test', port: 18080 } }] : [];
     if (variant.checkUserHcr) additional.push({ ...game, id: 4, name: 'HCR 2.0 E2E', mode: 'SSH_HCR2' });
+    if (variant.checkUserLxproto) {
+      additional.push(
+        { id: 5, name: 'LXPROTO BHTTP E2E', mode: 'DTPROTO_BHTTP', status: 'ACTIVE',
+          server: { host: 'relay.example.test', port: 80 } },
+        { id: 6, name: 'LXPROTO XHTTP E2E', mode: 'DTPROTO_XHTTP', status: 'ACTIVE',
+          server: { host: 'relay.example.test', port: 443 }, dtproto_host: 'relay.example.test' },
+      );
+    }
     await request('/api/configs', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + current.revision + '"' },
       body: JSON.stringify({ data: [...current.data, game, ...additional] }),
@@ -442,7 +462,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.match(badging, /^package: name='com\.phoenixxz2023\.lumex\.vpn'/m);
   assert.ok(badging.split('\n')[0].includes("versionName='" + variant.version + "'"));
   assert.match(badging, /^package: .*compileSdkVersion='36'/m);
-  if (variant.checkUserAppearance) assert.match(badging, /^package: .*versionCode='554'/m);
+  if (variant.checkUserAppearance) assert.ok(badging.split('\n')[0].includes("versionCode='" + (variant.versionCode ?? 554) + "'"));
   if (variant.launcher) {
     const app = badging.split('\n').find(line => line.startsWith('application: '));
     assert.ok(app && app.includes(variant.launcher), badging);
@@ -532,6 +552,12 @@ with ZipFile(sys.argv[1]) as z:
   if (variant.checkUserHcr) {
     const mobile = JSON.parse(bundle.data);
     assert.equal(mobile.checkUserEnabled, true);
+    if (variant.checkUserLxproto) {
+      assert.equal(mobile.checkUserLxprotoUrl, lxprotoUrl);
+      assert.equal(mobile.checkUserLxprotoToken, undefined);
+      assert.deepEqual(mobile.profiles.slice(-2).map(profile => profile.mode), ['DTPROTO_BHTTP', 'DTPROTO_XHTTP']);
+      if (wireRun) wireRun.verify(bundle.data, sig, JSON.parse(extracted['server_reply_key.json']).spki_base64);
+    }
     assert.equal(mobile.profiles[3].mode, 'SSH_HCR2');
     if (variant.checkUserAppearance) {
       const style = mobile.checkUserAppearance;
