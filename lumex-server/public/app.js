@@ -429,6 +429,7 @@
     const state = await api('/api/checkuser');
     if (token !== buildWatchToken || current !== 'checkuser') return;
     let saved = state.checkUserEnabled === true;
+    let savedLxprotoUrl = state.checkUserLxprotoUrl || '';
     let revision = state.revision;
     editor.innerHTML = `<section class="card checkuser-card" aria-labelledby="checkuserTitle">
       <h2 id="checkuserTitle">CheckUser LumeX</h2>
@@ -441,6 +442,19 @@
             <span class="cu-switch-track" aria-hidden="true"></span>
           </span>
         </label>
+        <section class="cu-lxproto" aria-labelledby="checkuserLxprotoTitle">
+          <div class="cu-section-head">
+            <h3 id="checkuserLxprotoTitle">LXPROTO · BHTTP e XHTTP</h3>
+            <span class="cu-version">App 5.0.57+</span>
+          </div>
+          <div class="cu-field">
+            <label for="checkuserLxprotoUrl">URL HTTPS do CheckUser</label>
+            <input id="checkuserLxprotoUrl" type="url" maxlength="320" inputmode="url" autocapitalize="none"
+              autocomplete="off" spellcheck="false" placeholder="https://vpn.exemplo.com:2053/v1/checkuser"
+              aria-describedby="checkuserLxprotoHint">
+            <p class="muted" id="checkuserLxprotoHint">Use a URL do serviço configurado no VPS-MANAGER. Deixe em branco para desativar só o LXPROTO. Não insira senha nem token aqui.</p>
+          </div>
+        </section>
         <section class="cu-appearance" aria-labelledby="checkuserGalleryTitle">
           <div class="cu-section-head">
             <h3 id="checkuserGalleryTitle">Estilos do aviso</h3>
@@ -496,11 +510,13 @@
         <details class="cu-help muted">
           <summary>Compatibilidade e funcionamento</summary>
           <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. BHTTP v2 não é compatível. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
-          <p>Usa a sessão SSH do perfil sem enviar a senha ao CheckUser. Não abre outra porta nem instala o serviço na VPS.</p>
+          <p>Em SSH, usa a sessão do perfil sem enviar a senha ao CheckUser. Não abre outra porta para a consulta SSH. Em LXPROTO, o app consulta a URL HTTPS configurada acima com um token individual. O painel não instala serviços na VPS.</p>
         </details>
       </form>
     </section>`;
     const toggle = $('#checkuserEnabled', editor);
+    const lxprotoUrl = $('#checkuserLxprotoUrl', editor);
+    lxprotoUrl.value = savedLxprotoUrl; // Valor validado pelo servidor, não interpolado no HTML.
     const form = $('.checkuser-form', editor);
     const button = $('button[type=submit]', form);
     const status = $('.checkuser-status', form);
@@ -509,7 +525,9 @@
     let saving = false;
     let savedAppearance;
     const changed = () => {
-      const dirty = toggle.checked !== saved || JSON.stringify(appearance.read()) !== savedAppearance;
+      const urlChanged = lxprotoUrl.value.trim() !== savedLxprotoUrl;
+      const dirty = toggle.checked !== saved || urlChanged || JSON.stringify(appearance.read()) !== savedAppearance;
+      if (!saving) button.textContent = urlChanged ? 'Salvar configuração' : 'Aplicar tema';
       button.disabled = saving || !dirty;
       if (!dirty) showState();
       else if (!saving) status.textContent = 'Alteração não salva.';
@@ -517,22 +535,27 @@
     const appearance = setupCheckUserAppearance(form, state.checkUserAppearance, changed);
     savedAppearance = JSON.stringify(appearance.read());
     toggle.addEventListener('change', changed);
+    lxprotoUrl.addEventListener('input', changed);
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;
       const enabled = toggle.checked;
+      const url = lxprotoUrl.value.trim();
       saving = true;
-      button.disabled = toggle.disabled = true;
+      button.disabled = toggle.disabled = lxprotoUrl.disabled = true;
       appearance.disable(true);
       try {
         const next = await api('/api/checkuser', {
           method: 'PUT', headers: revisionHeaders(revision),
-          body: JSON.stringify({ checkUserEnabled: enabled, checkUserAppearance: appearance.read() }),
+          body: JSON.stringify({ checkUserEnabled: enabled, checkUserAppearance: appearance.read(),
+            checkUserLxprotoUrl: url || null }),
         });
         if (token !== buildWatchToken || current !== 'checkuser') return;
         saved = next.checkUserEnabled === true;
+        savedLxprotoUrl = next.checkUserLxprotoUrl || '';
         revision = next.revision;
         toggle.checked = saved;
+        lxprotoUrl.value = savedLxprotoUrl;
         appearance.load(next.checkUserAppearance);
         savedAppearance = JSON.stringify(appearance.read());
         showState();
@@ -544,7 +567,7 @@
         if (e.status === 412) return load();
       } finally {
         saving = false;
-        toggle.disabled = false;
+        toggle.disabled = lxprotoUrl.disabled = false;
         appearance.disable(false);
         changed();
       }

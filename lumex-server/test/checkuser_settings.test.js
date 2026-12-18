@@ -64,6 +64,40 @@ test('A aparência permite somente presets, fontes, dimensões e cores válidos'
   assert.deepEqual(store.mobileSettings(), { checkUserEnabled: false, checkUserAppearance: appearance });
 });
 
+test('URL LXPROTO é estrita, padrão ausente, sem token e independente da aparência', t => {
+  const store = new CheckUserSettings(temp(t));
+  const url = 'https://vpn.example.org:2053/v1/checkuser';
+  const initial = store.read();
+  const rev = state => '"' + state.revision + '"';
+  assert.ok(!Object.hasOwn(initial, 'checkUserLxprotoUrl'));
+  for (const candidate of [
+    '', 42, {}, 'http://vpn.example.org:2052/v1/checkuser',
+    'https://user:pass@vpn.example.org/v1/checkuser',
+    'https://vpn.example.org/v1/checkuser?token=secret', 'https://vpn.example.org/v1/checkuser#fragment',
+    'https://vpn.example.org/v1/checkuser?', 'https://vpn.example.org:0/v1/checkuser',
+    'https://vpn.example.org:65536/v1/checkuser', 'https://vpn.example.org:02053/v1/checkuser',
+    'https://vpn.example.org/test/../v1/checkuser', 'https://vpn.example.org/v1/%63heckuser',
+    'https://vpn.example.org/v1/checkuser/', 'https://vpn.example.org/v1/checkuser\n',
+    'https://vpn.example.org/ v1/checkuser', 'https://-vpn.example.org/v1/checkuser',
+    'https://127.1/v1/checkuser', 'https://%76pn.example.org/v1/checkuser',
+  ]) assert.throws(() => store.update({ checkUserEnabled: true, checkUserLxprotoUrl: candidate }, rev(initial)), { status: 400 });
+  assert.throws(() => store.update({ checkUserEnabled: true, checkUserLxprotoUrl: url, token: 'not-allowed' }, rev(initial)), { status: 400 });
+
+  const pending = store.update({ checkUserEnabled: false, checkUserLxprotoUrl: url }, rev(initial));
+  assert.equal(pending.checkUserLxprotoUrl, url);
+  assert.ok(!Object.hasOwn(store.mobileSettings(), 'checkUserLxprotoUrl'));
+  const enabled = store.update({ checkUserEnabled: true }, rev(pending));
+  assert.equal(store.mobileSettings().checkUserLxprotoUrl, url);
+  const appearance = { ...defaultAppearance(), preset: 'aurora' };
+  const styled = store.update({ checkUserEnabled: true, checkUserAppearance: appearance }, rev(enabled));
+  assert.equal(styled.checkUserLxprotoUrl, url);
+  const cleared = store.update({ checkUserEnabled: true, checkUserLxprotoUrl: null }, rev(styled));
+  assert.ok(!Object.hasOwn(cleared, 'checkUserLxprotoUrl'));
+  assert.ok(!Object.hasOwn(store.mobileSettings(), 'checkUserLxprotoUrl'));
+  assert.deepEqual(cleared.checkUserAppearance, appearance);
+  assert.equal(cleared.checkUserEnabled, true);
+});
+
 test('Tema não pode sobrescrever CheckUser e configuração inválida não ativa o app', t => {
   const dir = temp(t);
   const store = new CheckUserSettings(dir);
@@ -156,13 +190,16 @@ test('Painel autenticado entrega CheckUser como booleano assinado e atualiza o h
     });
     rpc.on('metadata', value => { metadata = value; });
   });
-  const bundle = async (expected, appearance = defaultAppearance()) => {
+  const bundle = async (expected, appearance = defaultAppearance(), lxprotoUrl) => {
     const { value, metadata } = await call(config, 'getMobileBundle');
     assert.ok(verify('sha256', Buffer.from(value.data), publicKey,
       Buffer.from(metadata.get('x-reply-sig')[0], 'base64')));
     const payload = JSON.parse(value.data);
     assert.equal(payload.checkUserEnabled, expected);
     assert.deepEqual(payload.checkUserAppearance, appearance);
+    assert.equal(Object.hasOwn(payload, 'checkUserLxprotoUrl'), Boolean(lxprotoUrl));
+    assert.equal(payload.checkUserLxprotoUrl, lxprotoUrl);
+    assert.ok(!Object.hasOwn(payload, 'checkUserLxprotoToken'));
     // 5.0.53 lê os campos conhecidos do envelope e ignora extensões de aparência.
     const { profiles, theme, categories, endpoints, texts, checkUserEnabled } = payload;
     assert.ok([profiles, theme, categories, endpoints, texts].every(Array.isArray));
@@ -200,6 +237,20 @@ test('Painel autenticado entrega CheckUser como booleano assinado e atualiza o h
   });
   assert.equal(themeEdit.status, 200, await themeEdit.clone().text());
   await bundle(true, appearance);
-  assert.equal((await request('PUT', { checkUserEnabled: false }, styledState.revision)).status, 200);
+  const url = 'https://vpn.example.org:2053/v1/checkuser';
+  const beforeLxproto = (await call(config, 'getHash')).value.hash;
+  assert.equal((await request('PUT', { checkUserEnabled: true, checkUserLxprotoUrl: url }, styledState.revision, '')).status, 401);
+  const endpoint = await request('PUT', { checkUserEnabled: true, checkUserLxprotoUrl: url }, styledState.revision);
+  assert.equal(endpoint.status, 200);
+  const endpointState = await endpoint.json();
+  await bundle(true, appearance, url);
+  assert.notEqual((await call(config, 'getHash')).value.hash, beforeLxproto);
+  const disabled = await request('PUT', { checkUserEnabled: false }, endpointState.revision);
+  assert.equal(disabled.status, 200);
+  const disabledState = await disabled.json();
+  assert.equal(disabledState.checkUserLxprotoUrl, url);
   await bundle(false, appearance);
+  const cleared = await request('PUT', { checkUserEnabled: true, checkUserLxprotoUrl: null }, disabledState.revision);
+  assert.equal(cleared.status, 200);
+  await bundle(true, appearance);
 });

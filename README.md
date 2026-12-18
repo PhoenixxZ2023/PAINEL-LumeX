@@ -331,6 +331,13 @@ VPS-MANAGER para a conta autenticada.
   BHTTP, na porta BHTTP já configurada no perfil.
 - **HCR 2.0, HCR Forjado e HCR Game:** suportados a partir do LumeX VPN
   5.0.53. A consulta usa a sessão SSH dentro da conexão HCR.
+- **LXPROTO BHTTP e XHTTP:** no app 5.0.57+, use a API HTTPS de CheckUser
+  instalada à parte no VPS-MANAGER. Em **Aplicativo → CheckUser**, mantenha a
+  permissão ativa e preencha **URL HTTPS do CheckUser**, por exemplo
+  `https://vpn.exemplo.com:2053/v1/checkuser`. Use **Salvar configuração**.
+  O app recebe somente a URL, nunca um token. Cada conta usa o token individual
+  emitido no VPS-MANAGER, cadastrado somente no app. Remova a URL para desativar
+  apenas a consulta LXPROTO.
 - **BHTTP v2 (`SSH_BHTTP2`) e demais modos:** não suportados pelo CheckUser.
 
 Em **Aparência do modal**, o administrador escolhe **Padrão**, **Aurora**,
@@ -351,8 +358,9 @@ Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a
-aparência do CheckUser. O painel não recebe os dados da conta. Não há porta extra,
-URL pública nem senha separada para CheckUser. O controle do painel não instala
-nem ativa o serviço no VPS e não altera as regras de vencimento ou limite.
+aparência do CheckUser e, quando habilitada, a URL para LXPROTO. O painel não
+recebe os dados da conta. A consulta SSH continua sem porta extra, URL pública ou
+senha separada. O controle do painel não instala nem ativa o serviço no VPS e
+não altera as regras de vencimento ou limite.
 Se a consulta não estiver disponível, a VPN permanece funcionando sem mostrar
 o aviso.

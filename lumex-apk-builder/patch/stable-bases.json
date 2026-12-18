@@ -1,4 +1,11 @@
 {
+  "5.0.57": {
+    "arm64Compact": {
+      "sha256": "37ac77abeb2ac9f909a6585d21bcbd9a58cac19fa018d2871a3e18e7828e2ada",
+      "label": "VPN 5.0.57 (CheckUser LXPROTO, ARM64 compacto)",
+      "bytes": 39815910
+    }
+  },
   "5.0.54": {
     "arm64Compact": {
       "sha256": "232ccf83119eda1f0fab4dbbe65ddb4cb7ee42f0afd44a1da11648f7db4810f8",
