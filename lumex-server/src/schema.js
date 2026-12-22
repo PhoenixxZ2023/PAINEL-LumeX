@@ -36,6 +36,8 @@ const EXTRA_FIELDS = [
   { k: 'icon', l: 'Ícone (URL opcional)', t: 'text', h: 'https://...' },
 ];
 
+const SSH_KEY = { k: 'ssh_fingerprint', l: 'Fingerprint SHA256 da chave do servidor SSH', t: 'text', h: 'SHA256:...' };
+
 const MODES = {
   SSH_PROXY: {
     label: 'SSH + Proxy (WebSocket / HTTP)',
@@ -116,7 +118,7 @@ const MODES = {
   },
   DNSTT: {
     label: 'SlowDNS (DNSTT)',
-    hint: 'Túnel DNS para redes restritas.',
+    hint: 'Informe a chave pública DNSTT e o fingerprint da chave do servidor SSH, obtido diretamente na VPS. São valores distintos.',
     groups: [
       ['Identificação', COMMON_BASE],
       ['Parâmetros SlowDNS', [
@@ -124,12 +126,11 @@ const MODES = {
         { k: 'nameserver', l: 'Nameserver (NS)', t: 'text', h: 'ns1.seudominio.com' },
         { k: 'public_key', l: 'Chave Pública DNSTT', t: 'text' },
       ]],
-      ['Servidor SSH e Credenciais', [...SERVER_FIELDS, ...AUTH_FIELDS]],
+      ['Servidor SSH e Credenciais', [...SERVER_FIELDS, SSH_KEY, ...AUTH_FIELDS]],
     ],
   },
 };
 
-const SSH_KEY = { k: 'ssh_fingerprint', l: 'Fingerprint SHA256 da chave do servidor SSH', t: 'text', h: 'SHA256:...' };
 MODES.SSH_HCR2 = {
   label: 'SSH HCR 2.0',
   hint: 'Use o host e a porta do VPS Manager HCR 2.0 e configure o fingerprint SSH. A opção plain não usa TLS externo. APKs antigos não recebem este perfil.',

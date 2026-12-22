@@ -107,7 +107,12 @@ function validateRows(resource, rows) {
         const legacyId = name === 'category' && typeof value === 'number';
         if (value != null && !isRecord(value) && typeof value !== 'string' && !legacyId) badField(name);
       }
-      if (['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(String(row.mode || row.type || '').trim().toUpperCase())) {
+      const mode = String(row.mode || row.type || '').trim().toUpperCase();
+      // Legacy profiles may lack a pin; keep them editable without blocking other rows.
+      if (mode === 'DNSTT' && row.ssh_fingerprint != null && row.ssh_fingerprint !== '' &&
+          (typeof row.ssh_fingerprint !== 'string' ||
+            !/^SHA256:[A-Za-z0-9+/]{43}$/.test(row.ssh_fingerprint.trim()))) badField('ssh_fingerprint');
+      if (['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(mode)) {
         const host = row.server?.host ?? row.server_host ?? row.host;
         const port = row.server?.port ?? row.server_port ?? row.port;
         if (typeof host !== 'string' || host.trim().length > 253 ||

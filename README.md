@@ -160,6 +160,22 @@ commit e o diretório do backup. Em caso de falha na troca ou na inicialização
 tenta restaurar a versão anterior. Para testar uma branch, defina
 `LUMEX_REF` ao executar o atualizador.
 
+## Identidade SSH em perfis SlowDNS (DNSTT)
+
+Ao editar uma conexão **SlowDNS (DNSTT)**, informe o fingerprint SHA-256 da
+chave do servidor SSH, obtido por um acesso administrativo confiável à VPS.
+Esse campo é independente da chave pública DNSTT. Por exemplo, para consultar
+a chave ED25519 do OpenSSH:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Copie o valor completo iniciado por `SHA256:` para **Servidor SSH e
+Credenciais**. Salve a conexão e sincronize os perfis no aplicativo. Os perfis
+antigos continuam disponíveis para edição; a verificação de identidade SSH
+no aplicativo não é desativada.
+
 ## Perfis BTUN no LumeX VPN 5.0.7
 
 Em Conexões, selecione SSH BHTTP, SSH XHTTP ou um dos transportes DTPROTO (TCP, BHTTP, XHTTP). Cadastre a conta no servidor de destino. O usuário pode informar suas credenciais no app. Nos perfis SSH, copie o fingerprint SHA256 da chave pública do sshd para o painel.

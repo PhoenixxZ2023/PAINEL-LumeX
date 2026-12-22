@@ -2408,6 +2408,15 @@
 
   async function saveEditor() {
     if (!collectForm(editorDraft)) return;
+    if (String(editorDraft.mode || editorDraft.type || '').toUpperCase() === 'DNSTT') {
+      const fingerprint = String(editorDraft.ssh_fingerprint || '').trim();
+      if (!/^SHA256:[A-Za-z0-9+/]{43}$/.test(fingerprint)) {
+        toast('Informe o fingerprint SHA256 da chave do servidor SSH (não a chave pública DNSTT).', 'err');
+        $('#modal [data-k="ssh_fingerprint"]')?.focus();
+        return;
+      }
+      editorDraft.ssh_fingerprint = fingerprint;
+    }
     if (editorIsNew) {
       editorDraft.id = nextConnectionId();
       rows.push(editorDraft);
