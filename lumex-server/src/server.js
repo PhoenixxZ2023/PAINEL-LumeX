@@ -173,6 +173,9 @@ function normalizeConfigForApp(c) {
     for (const key of ['auth', 'username', 'password']) delete out[key];
   }
   const mode = String(out.mode || out.type || '').trim().toUpperCase();
+  if (mode === 'DNSTT' && typeof out.ssh_fingerprint === 'string') {
+    out.ssh_fingerprint = out.ssh_fingerprint.trim();
+  }
   if (['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(mode)) {
     out.mode = mode;
     out.type = mode;

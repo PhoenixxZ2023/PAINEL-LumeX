@@ -91,6 +91,15 @@ async function port(){
     await page.locator('#modeOptions').getByRole('option',{name:'SSH BHTTP v2',exact:true}).click();
     assert(await page.getByText('Servidor BHTTP v2',{exact:true}).isVisible());
     assert(await page.getByText('Fingerprint SHA256 da chave do servidor SSH',{exact:true}).isVisible());
+    await page.locator('#modeCurrent').click();
+    await page.locator('#modeOptions').getByRole('option',{name:'SlowDNS (DNSTT)',exact:true}).click();
+    assert(await page.locator('#modal [data-k="public_key"]').isVisible());
+    const pin = page.locator('#modal [data-k="ssh_fingerprint"]');
+    assert(await pin.isVisible());
+    await pin.fill('chave-invalida');
+    await page.locator('#mSave').click();
+    assert(await pin.isVisible(), 'fingerprint inválido não deve fechar o editor');
+    assert.equal(await pin.evaluate(el => document.activeElement === el), true);
     await page.locator('#mClose').click();
 
     const search=page.getByPlaceholder('Pesquisar por nome');
@@ -142,6 +151,22 @@ async function port(){
     await page.locator('#save').click();
     await page.waitForFunction(()=>document.querySelector('#count').textContent==='3 de 3 itens');
     assert(fresh().every(row=>row.status==='ACTIVE'));
+    await page.locator('#add').click();
+    await page.locator('#modeCurrent').click();
+    await page.locator('#modeOptions').getByRole('option',{name:'SlowDNS (DNSTT)',exact:true}).click();
+    await page.locator('#modal [data-k="name"]').fill('DNSTT fixture');
+    await page.locator('#modal [data-k="server_host"]').fill('vpn.example.test');
+    await page.locator('#modal [data-k="server_port"]').fill('22');
+    await page.locator('#modal [data-k="public_key"]').fill('b'.repeat(64));
+    await page.locator('#modal [data-k="ssh_fingerprint"]').fill(' SHA256:'+'A'.repeat(43)+' ');
+    await page.locator('#mSave').click();
+    await page.locator('#modal').waitFor({state:'hidden'});
+    const saved = fresh().find(row => row.name === 'DNSTT fixture');
+    assert.equal(saved.ssh_fingerprint,'SHA256:'+'A'.repeat(43));
+    assert.equal(saved.public_key,'b'.repeat(64));
+    await page.getByRole('button',{name:'Editar DNSTT fixture'}).click();
+    assert.equal(await page.locator('#modal [data-k="ssh_fingerprint"]').inputValue(),saved.ssh_fingerprint);
+    await page.locator('#mClose').click();
     assert.deepEqual(errors,[]);
     console.log('Conexões: resumo, busca, filtros, ações, prévia sem segredos, ordem e persistência em '+width+' px.');
   }finally{

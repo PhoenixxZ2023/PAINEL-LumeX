@@ -142,6 +142,9 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
     { id: 'game-off', name: 'HCR GAME inativo', mode: 'SSH_HCR_GAME', status: 'INACTIVE', server: { host: 'vpn.example.test', port: 80 } },
     { id: 'off2', name: 'BHTTP v2 inativo', type: 'SSH_BHTTP2', status: 'INACTIVE' },
     { id: 'off', name: 'HCR inativo', type: 'SSH_HCR2', status: 'INACTIVE' },
+    { id: 'dns-pin', name: 'DNSTT fixado', mode: 'DNSTT', status: 'ACTIVE',
+      ssh_fingerprint: ' SHA256:' + 'A'.repeat(43) + ' ', public_key: 'b'.repeat(64) },
+    { id: 'dns-legacy', name: 'DNSTT antigo', mode: 'DNSTT', status: 'ACTIVE' },
   ]));
   launch(t, f, panelPort, { DT_GRPC_PORT: String(grpcPort) });
   const def = loader.loadSync(path.join(__dirname, '../protos/config.proto'));
@@ -181,7 +184,11 @@ test('perfis HCR 2.0 e BHTTP v2 aparecem apenas para clientes que os anunciam, n
             assert.equal(forjado.udp_port, 0);
             assert.equal(forjado.auth, undefined);
           }
-          resolve(profiles.map(x => x.id));
+          const dns = profiles.find(x => x.id === 'dns-pin');
+          assert.equal(dns.ssh_fingerprint, 'SHA256:' + 'A'.repeat(43));
+          assert.equal(dns.public_key, 'b'.repeat(64));
+          assert.ok(profiles.find(x => x.id === 'dns-legacy'));
+          resolve(profiles.filter(x => !['dns-pin', 'dns-legacy'].includes(x.id)).map(x => x.id));
         } catch (err) { reject(err); }
       });
       call.on('metadata', headers => { [sig] = headers.get('x-reply-sig'); });
@@ -219,4 +226,21 @@ test(label + ' aparece no seletor e valida host, porta, chave e transporte sem a
     ['udp_port', -1], ['server', { host: 'https://vpn.example.test', port: 80 }],
     ['server', { host: 'vpn.example.test', port: 0 }],
   ]) assert.throws(() => validateRows('configs', [{...profile, [key]: invalid}]), /inválido/);
+});
+
+
+test('DNSTT expõe fingerprint SSH separado da chave DNSTT e aceita somente formato SHA256 válido', () => {
+  const { modes } = require('../src/schema');
+  const { validateRows } = require('../src/json_store');
+  const fields = modes.DNSTT.groups.flatMap(([, fields]) => fields);
+  assert.equal(fields.filter(f => f.k === 'ssh_fingerprint').length, 1);
+  assert.equal(fields.filter(f => f.k === 'public_key').length, 1);
+  const fingerprint = 'SHA256:' + 'A'.repeat(43);
+  assert.doesNotThrow(() => validateRows('configs', [
+    { mode: 'DNSTT', ssh_fingerprint: fingerprint, public_key: 'b'.repeat(64) },
+    { mode: 'DNSTT' }, // não bloquear a edição de outros perfis antigos
+  ]));
+  for (const invalid of ['b'.repeat(64), 'SHA256:curto', 123, {}]) {
+    assert.throws(() => validateRows('configs', [{ mode: 'DNSTT', ssh_fingerprint: invalid }]), /ssh_fingerprint/);
+  }
 });
