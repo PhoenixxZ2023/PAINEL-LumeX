@@ -6,6 +6,14 @@ Repositório oficial: [`PhoenixxZ2023/PAINEL-LumeX`](https://github.com/Phoenixx
 
 ---
 
+## LumeX VPN 6.1.1 • ARM64
+
+Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.1.1 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `0f5a47a37aa30654c2a96c19392363d2d32bc6889757b5ceacc89dbab9c97bbc`.
+
+O cadastro manual por protocolo continua disponível. O vínculo com uma VPS é opcional. Para MasterDNS, selecione SSH ou SOCKS5 e informe o domínio, o método e até seis resolvedores IPv4 distintos. Comece com MTU automática. O usuário informa a chave no aplicativo. No modo SOCKS5 não há conta SSH individual nem CheckUser SSH. No VPS-MANAGER, abra `menussh` → 02 → 24.
+
+Antes de distribuir, confira o tráfego real no aparelho, a troca entre redes e a reconexão.
+
 ## Instalação 
 
 ```bash
@@ -351,9 +359,11 @@ VPS-MANAGER para a conta autenticada.
   instalada à parte no VPS-MANAGER. Em **Aplicativo → CheckUser**, mantenha a
   permissão ativa e preencha **URL HTTPS do CheckUser**, por exemplo
   `https://vpn.exemplo.com:2053/v1/checkuser`. Use **Salvar configuração**.
-  O app recebe somente a URL, nunca um token. Cada conta usa o token individual
-  emitido no VPS-MANAGER, cadastrado somente no app. Remova a URL para desativar
-  apenas a consulta LXPROTO.
+  O app recebe somente a URL no pacote do painel. A partir da versão 5.0.58,
+  a consulta usa a sessão LXPROTO já autenticada: o cliente não cadastra token,
+  e os dados acompanham a conta na próxima conexão manual. A versão 5.0.57
+  ainda precisa do token individual legado. Remova a URL para desativar apenas
+  a consulta LXPROTO.
 - **BHTTP v2 (`SSH_BHTTP2`) e demais modos:** não suportados pelo CheckUser.
 
 Em **Aparência do modal**, o administrador escolhe **Padrão**, **Aurora**,
@@ -370,7 +380,7 @@ ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
 CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
 
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
-5.0.54 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+6.1.1 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a

@@ -226,6 +226,66 @@ for (const [mode, label, hint] of btunModes) {
   MODES[mode] = { label, hint, groups };
 }
 
+const newServer = [
+  { k:'lx_host', l:'IP ou domínio', t:'text', h:'vpn.exemplo.com' },
+  { k:'lx_port', l:'Porta', t:'number', h:'443' },
+];
+const serverName = { k:'lx_sni', l:'SNI do certificado • opcional', t:'text', h:'Mesmo domínio do servidor' };
+const locationField = { k:'lx_path', l:'Caminho WS/XHTTP ou nome do serviço gRPC', t:'text', h:'/vpn ou meuServico' };
+const appearance = EXTRA_FIELDS.filter(f=>['icon','dns'].includes(f.k));
+function mode602(mode,label,fields,hint){
+  MODES[mode]={label,hint:'LumeX 6.0.2+ • '+hint,groups:[['Identificação',COMMON_BASE],[label,fields],['Rede e aparência',appearance]]};
+}
+for(const [mode,label] of [['VLESS','VLESS'],['VMESS','VMess'],['TROJAN','Trojan']]){
+  mode602(mode,'Xray • '+label,[...newServer,serverName,
+    {k:'lx_net',l:'Transporte com TLS',t:'select',opts:['tcp','ws','grpc','xhttp']},locationField],
+    'TLS obrigatório. A credencial será solicitada no celular. Para gRPC informe o nome do serviço.');
+}
+mode602('SHADOWSOCKS','Xray • Shadowsocks',[...newServer,
+  {k:'ss_cipher',l:'Cifra',t:'select',opts:['aes-128-gcm','aes-256-gcm','chacha20-ietf-poly1305']}],
+  'Escolha a mesma cifra do servidor. Digite a senha no celular.');
+mode602('WIREGUARD','WireGuard • IPv4',[...newServer,
+  {k:'wg_public',l:'Chave pública da VPS',t:'text'}, {k:'wg_address',l:'IPv4 atribuído ao cliente (sem /32)',t:'text',h:'10.9.0.2'}],
+  'Um cliente por endereço. Cadastre sua chave pública na VPS. Digite a chave privada apenas no celular. Sem PSK.');
+for(const [mode,label] of [['HYSTERIA1','Hysteria 1'],['HYSTERIA2','Hysteria 2'],['UDP_CUSTOM','UDP Custom']]){
+  mode602(mode,label,[...newServer,serverName],
+    'Porta UDP única e certificado TLS válido. '+(mode==='UDP_CUSTOM'?'Login usuário:senha no celular.':'Senha ou token no celular.'));
+}
+for(const [mode,label] of [['VAYDNS','VayDNS'],['SLIPSTREAM','Slipstream'],['SOAR','Soar']]){
+  const args=[{k:'resolver',l:'Resolvedor DNS • UDP',t:'text',h:'1.1.1.1:53'},
+    {k:'nameserver',l:'Domínio delegado',t:'text',h:'ns.exemplo.com'},SSH_KEY];
+  if(mode==='SOAR')args.push({k:'public_key',l:'Chave pública Soar • Base64',t:'text'},
+    {k:'soar_target',l:'Destino SSH definido no servidor Soar • IPv4:porta',t:'text',h:'127.0.0.1:22'});
+  if(mode==='VAYDNS')args.push({k:'public_key',l:'Chave pública VayDNS • 64 hexadecimais',t:'text'},
+    {k:'vay_record',l:'Registro DNS',t:'select',opts:['txt','aaaa','cname','null']});
+  args.push({k:'udp_port',l:'Porta UDPGW • 0 para desligar',t:'number',h:'7300'});
+  mode602(mode,label+' + SSH',args,mode==='MASTERDNS'?'Use o resolvedor IPv4 e o método 5. Digite a chave MasterDNS apenas no celular. Confira o fingerprint SSH na VPS.':'O serviço na VPS deve encaminhar para SSH. Confirme o fingerprint diretamente na VPS.');
+}
+for(const m of ['MASTERDNS','MASTERDNS_SOCKS5']){
+  const ssh=m==='MASTERDNS';
+  const args=[{k:'resolver',l:'Resolvedor principal • IPv4 ou IPv4:porta',t:'text',h:'1.1.1.1:53'},
+    {k:'nameserver',l:'Domínio delegado',t:'text',h:'ns.exemplo.com'},
+    {k:'md_extra',l:'Até 5 outros IPs • um por linha',t:'textarea',h:'IPv4 ou IPv4:porta'},
+    {k:'md_cipher',l:'Criptografia da VPS',t:'select',opts:['5','2','3','4'],labels:['AES-256-GCM (5)','ChaCha20 (2)','AES-128-GCM (3)','AES-192-GCM (4)']}];
+  if(ssh)args.push(SSH_KEY,{k:'udp_port',l:'Porta UDPGW • 0 desliga',t:'number'});
+  const advanced=[
+    {k:'md_strategy',l:'Seleção de resolvedor',t:'select',opts:['3','4','5','6','1','2','7','8'],labels:['Menor perda','Menor latência','Híbrida','Perda e latência','Aleatória','Rodízio','Aleatória entre os melhores','Rodízio entre os melhores']},
+    {k:'md_retries',l:'Tentativas de MTU • 1 a 4',t:'number',h:'2'},
+    {k:'md_timeout',l:'Tempo de teste em segundos • 1 a 5',t:'number',h:'2'},
+    {k:'md_up',l:'Limite de envio • 38 a 150',t:'number',h:'Automático'},
+    {k:'md_down',l:'Limite de recebimento • 200 a 4000',t:'number',h:'Automático'}];
+  MODES[m]={label:ssh?'MasterDNS + SSH':'MasterDNS + SOCKS5',
+    hint:'LumeX 6.1.1 • Use um IP por resolvedor. A chave é digitada no celular. '+(ssh?'Confirme o fingerprint na VPS.':'A VPS precisa estar em SOCKS5. Sem login SSH.'),
+    groups:[['Identificação',COMMON_BASE],['MasterDNS',args],['MasterDNS avançado',advanced],['Rede e aparência',appearance]]};
+}
+for(const transport of ['TCP','UDP','WS','WSS']){
+  const args=[...SERVER_FIELDS];
+  if(transport.startsWith('W'))args.push({...locationField,l:'Caminho WebSocket',h:'/vpn'},TLS_FIELDS[0]);
+  args.push({ k:'config_openvpn',l:'Configuração pública .ovpn',t:'textarea',h:'client\nremote-cert-tls server\nauth-user-pass\n<ca>…</ca>' });
+  mode602('OVPN_'+transport,'OpenVPN • '+transport,args,
+    'Host e porta do formulário prevalecem. Use certificado da CA e login no celular. Não inclua chaves privadas ou compartilhadas.');
+}
+
 module.exports = {
   defaultMode: 'SSH_PROXY',
   modes: MODES,

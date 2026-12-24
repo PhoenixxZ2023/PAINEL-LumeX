@@ -1,4 +1,60 @@
 {
+  "6.1.1": {
+    "arm64Compact": {
+      "sha256": "0f5a47a37aa30654c2a96c19392363d2d32bc6889757b5ceacc89dbab9c97bbc",
+      "label": "VPN 6.1.1 (MasterDNS, ARM64 compacto)",
+      "bytes": 54994650
+    }
+  },
+  "6.1.0": {
+    "arm64Compact": {
+      "sha256": "1b6858a7b2d2a6deb22bfaf15f74dd2a7db906178834b7c59210ae49b9f53467",
+      "label": "VPN 6.1.0 (VPS, ARM64 compacto)",
+      "bytes": 54988026
+    }
+  },
+  "6.0.4": {
+    "arm64Compact": {
+      "sha256": "42ab223d0d907be8de905dc28d17c471a23c9bb0e5a51fa774d97ef27ed49acd",
+      "label": "VPN 6.0.4 (Protocolos, ARM64 compacto)",
+      "bytes": 55358230
+    }
+  },
+  "6.0.3": {
+    "arm64Compact": {
+      "sha256": "d3e552ea96eca6523918f831c4eb8bb90fa28885b1e6f524b0b1b4cee65424d0",
+      "label": "VPN 6.0.3 (Protocolos, ARM64 compacto)",
+      "bytes": 55357554
+    }
+  },
+  "6.0.2": {
+    "arm64Compact": {
+      "sha256": "d981a95c1762c8bf999accc49ec6fffdf1bc7c3762d0677eee6e9894e22db3b9",
+      "label": "VPN 6.0.2 (Protocolos, ARM64 compacto)",
+      "bytes": 51788578
+    }
+  },
+  "6.0.1": {
+    "arm64Compact": {
+      "sha256": "7f3d194d0f7d6c7bbf3bd0f45270fb09172847419c876343ca36ad2fd8b8c71c",
+      "label": "VPN 6.0.1 (Modo Gamer, ARM64 compacto)",
+      "bytes": 39826290
+    }
+  },
+  "6.0.0": {
+    "arm64Compact": {
+      "sha256": "ab0a8608f2d90f1890cb1394ad39890b89c5219023f2990e09a4ec443c0a8171",
+      "label": "VPN 6.0.0 (Reconexão, ARM64 compacto)",
+      "bytes": 39821862
+    }
+  },
+  "5.0.58": {
+    "arm64Compact": {
+      "sha256": "7ac0c3565b135d0f886cad3a5a62d086d9ffd683576e6e26dd5d45224351fdf3",
+      "label": "VPN 5.0.58 (CheckUser LXPROTO automático, ARM64 compacto)",
+      "bytes": 41318134
+    }
+  },
   "5.0.57": {
     "arm64Compact": {
       "sha256": "37ac77abeb2ac9f909a6585d21bcbd9a58cac19fa018d2871a3e18e7828e2ada",

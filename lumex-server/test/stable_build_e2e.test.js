@@ -76,6 +76,38 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 6.1.1 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_611_COMPACT', name: 'LumeX-VPN-6.1.1-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.1\.1/, version: '6.1.1', versionCode: 611, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.1.0 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_610_COMPACT', name: 'LumeX-VPN-6.1.0-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.1\.0/, version: '6.1.0', versionCode: 610, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.0.4 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_604_COMPACT', name: 'LumeX-VPN-6.0.4-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.0\.4/, version: '6.0.4', versionCode: 604, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.0.3 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_603_COMPACT', name: 'LumeX-VPN-6.0.3-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.0\.3/, version: '6.0.3', versionCode: 603, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.0.2 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_602_COMPACT', name: 'LumeX-VPN-6.0.2-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.0\.2/, version: '6.0.2', versionCode: 602, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.0.1 Modo Gamer ARM64 compacta', env: 'LUMEX_TEST_APK_601_COMPACT', name: 'LumeX-VPN-6.0.1-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.0\.1/, version: '6.0.1', versionCode: 601, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 6.0.0 CheckUser LXPROTO ARM64 compacta', env: 'LUMEX_TEST_APK_600_COMPACT', name: 'LumeX-VPN-6.0.0-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.0\.0/, version: '6.0.0', versionCode: 600, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 5.0.58 CheckUser LXPROTO ARM64 compacta', env: 'LUMEX_TEST_APK_558_COMPACT', name: 'LumeX-VPN-5.0.58-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 5\.0\.58/, version: '5.0.58', versionCode: 558, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 5.0.57 CheckUser LXPROTO ARM64 compacta', env: 'LUMEX_TEST_APK_557_COMPACT', name: 'LumeX-VPN-5.0.57-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 5\.0\.57/, version: '5.0.57', versionCode: 557, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
   },
@@ -255,13 +287,13 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['5.0.99'] = { ...catalog['5.0.8'], label: 'fixture 5.0.99' };
+    catalog['6.1.99'] = { ...catalog['5.0.8'], label: 'fixture 6.1.99' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.1.99.apk'), 'upload incompleto');
     if (variant.arm64) {
-      catalog['5.0.99'].arm64 = catalog['5.0.49'].arm64;
+      catalog['6.1.99'].arm64 = catalog['5.0.49'].arm64;
       fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99-arm64.apk'), 'upload incompleto');
+      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.1.99-arm64.apk'), 'upload incompleto');
     }
   }
   const grpcPort = await freePort();
@@ -353,9 +385,21 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.equal(received.sha256, createHash('sha256').update(bytes).digest('hex'));
     assert.equal(fs.statSync(installedBase).size, bytes.length);
     assert.ok(!fs.readdirSync(path.dirname(installedBase)).some(file => file.endsWith('.part')));
-    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-5.0.99.apk'), 'utf8'), 'upload incompleto');
+    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.1.99.apk'), 'utf8'), 'upload incompleto');
   }
 
+  const performancePolicy = { gamer:true, dns:'cf-dot' };
+  const { revision } = await (await request('/api/vpn-performance')).json();
+  assert.equal((await request('/api/vpn-performance', { method:'PUT',
+    headers:{ 'Content-Type':'application/json', 'If-Match':'"'+revision+'"' },
+    body:JSON.stringify(performancePolicy) })).status,200);
+  const policy = { handover:true, wake:false, probe:true, interval:30, failures:4 };
+  const revisionRecovery = (await (await request('/api/vpn-recovery')).json()).revision;
+  const savedRecovery = await request('/api/vpn-recovery', {
+    method:'PUT', headers: { 'Content-Type':'application/json', 'If-Match':'"'+revisionRecovery+'"' },
+    body: JSON.stringify(policy)
+  });
+  assert.equal(savedRecovery.status,200);
   const checkUserAppearance = {
     preset: 'custom', font: 'serif', width: 88, minHeight: 360,
     colors: { background: '#161e31', title: '#ffffff', text: '#e7edf9',
@@ -386,6 +430,9 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   }
 
   if (variant.hcrGame) {
+    const bank=await (await request('/api/vps')).json();
+    await request('/api/vps',{method:'PUT',headers:{'If-Match':'"'+bank.revision+'"','Content-Type':'application/json'},
+      body:JSON.stringify({current:panelPass,data:[{id:'abcdefgh',name:'SP',host:'sp.test',priority:1,port:22,pool:'br',fingerprint:'SHA256:'+'A'.repeat(43),active:true,udp:0}]})});
     const current = await (await request('/api/configs')).json();
     const game = { id: 2, name: 'HCR GAME E2E', mode: 'SSH_HCR_GAME', status: 'ACTIVE',
       server: { host: 'relay.example.test', port: 80 }, hcr_transport: 'plain',
@@ -393,6 +440,9 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     const additional = variant.forjado ? [{ ...game, id: 3, name: 'HCR FORJADO E2E', mode: 'SSH_HCR_FORJADO',
       server: { host: 'forjado.example.test', port: 18080 } }] : [];
     if (variant.checkUserHcr) additional.push({ ...game, id: 4, name: 'HCR 2.0 E2E', mode: 'SSH_HCR2' });
+    for(const mode of ['MASTERDNS','SOAR'])additional.push({id:mode==='SOAR'?44:43,mode,name:mode,resolver:'1.1.1.1:53',nameserver:'d.example.test',ssh_fingerprint:game.ssh_fingerprint,public_key:Buffer.alloc(32,1).toString('base64'),soar_target:'127.0.0.1:22',auth:{password:'never-export'}});
+    additional.push({id:45,name:'MasterDNS',mode:'MASTERDNS_SOCKS5',nameserver:'ns.example.test',resolver:'1.1.1.1',md_extra:'8.8.8.8',md_cipher:'5',md_strategy:'5'});
+    additional.push({id:42,mode:'HYSTERIA2',name:'Hysteria teste',lx_host:'hy.example.test',lx_port:443,auth:{password:'stale'}});
     if (variant.checkUserLxproto) {
       additional.push(
         { id: 5, name: 'LXPROTO BHTTP E2E', mode: 'DTPROTO_BHTTP', status: 'ACTIVE',
@@ -449,7 +499,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-5.0.99${variant.arm64 ? '-arm64' : ''}.apk`));
+  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-6.1.99${variant.arm64 ? '-arm64' : ''}.apk`));
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
@@ -536,6 +586,10 @@ with ZipFile(sys.argv[1]) as z:
     const metadata = new grpc.Metadata();
     if (variant.forjado) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game,ssh-hcr-forjado');
     else if (variant.hcrGame) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game');
+    if(variant.versionCode>=611)metadata.add('x-lumex-capabilities','lx-master-611');
+    if(variant.versionCode>=610)metadata.add('x-lumex-capabilities','lx-vps-610');
+    if(variant.versionCode>=603)metadata.add('x-lumex-capabilities','lx-dns-603');
+    if(variant.versionCode>=602)metadata.add('x-lumex-capabilities','lx-protocols-602');
     const call = client.getMobileBundle({}, metadata, { deadline: new Date(Date.now() + 10_000) }, (error, bundle) => {
       if (error) return reject(error);
       resolve({ bundle, sig: md?.get('x-reply-sig')[0] });
@@ -548,6 +602,15 @@ with ZipFile(sys.argv[1]) as z:
     format: 'der', type: 'spki',
   });
   assert.equal(verify('sha256', Buffer.from(bundle.data), embeddedKey, Buffer.from(sig, 'base64')), true);
+  assert.deepEqual(JSON.parse(bundle.data).vpnPerformance,performancePolicy);
+  assert.deepEqual(JSON.parse(bundle.data).vpnRecovery,policy);
+  assert.equal(JSON.parse(bundle.data).profiles.filter(x=>['SOAR','MASTERDNS'].includes(x.mode)).length,variant.versionCode>=603?2:0);
+  assert.ok(!bundle.data.includes('never-export'));
+  assert.equal(JSON.parse(bundle.data).profiles.filter(p=>p.lx_pool==='br').length,variant.versionCode>=610?1:0);
+  assert.equal(JSON.parse(bundle.data).profiles.find(p=>p.mode==='MASTERDNS_SOCKS5')?.md_extra,variant.versionCode>=611?'8.8.8.8':undefined);
+  const hy = JSON.parse(bundle.data).profiles.find(x=>x.mode==='HYSTERIA2');
+  if(variant.versionCode>=602){assert.equal(hy.lx_port,443);assert.equal(hy.auth,undefined);}
+  else assert.equal(hy,undefined);
   assert.equal(JSON.parse(bundle.data).profiles[0].name, 'Perfil E2E');
   if (variant.checkUserHcr) {
     const mobile = JSON.parse(bundle.data);
@@ -555,7 +618,7 @@ with ZipFile(sys.argv[1]) as z:
     if (variant.checkUserLxproto) {
       assert.equal(mobile.checkUserLxprotoUrl, lxprotoUrl);
       assert.equal(mobile.checkUserLxprotoToken, undefined);
-      assert.deepEqual(mobile.profiles.slice(-2).map(profile => profile.mode), ['DTPROTO_BHTTP', 'DTPROTO_XHTTP']);
+      assert.deepEqual(mobile.profiles.filter(p=>!p.lx_pool).slice(-2).map(profile => profile.mode), ['DTPROTO_BHTTP', 'DTPROTO_XHTTP']);
       if (wireRun) wireRun.verify(bundle.data, sig, JSON.parse(extracted['server_reply_key.json']).spki_base64);
     }
     assert.equal(mobile.profiles[3].mode, 'SSH_HCR2');

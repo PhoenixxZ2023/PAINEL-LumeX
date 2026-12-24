@@ -45,10 +45,10 @@ class SelectionTest(unittest.TestCase):
         symlink.unlink()
         symlink.symlink_to(current)
         self.assertEqual(MODULE.select(self.directory, "auto", False, self.catalog)[0], current)
-        with self.assertRaisesRegex(ValueError, "Nenhuma base oficial válida"):
+        with self.assertRaisesRegex(ValueError, "Nenhuma base oficial universal válida"):
             MODULE.select(self.directory, str(corrupt), False, self.catalog)
         current.unlink()
-        with self.assertRaisesRegex(ValueError, "Nenhuma base oficial válida"):
+        with self.assertRaisesRegex(ValueError, "Nenhuma base oficial universal válida"):
             MODULE.select(self.directory, "auto", False, self.catalog)
 
     def test_experimental_pin_and_explicit_cli_still_win(self):

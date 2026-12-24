@@ -5,11 +5,14 @@
 
   const TITLES = {
     home: 'Visão geral',
+    vps:'Servidores VPS',
     configs: 'Conexões',
     categories: 'Categorias',
     cdns: 'Endpoints',
     app_configs: 'Aplicativo',
     texts: 'Textos',
+    performance: 'Modo Gamer e DNS',
+    recovery: 'Reconexão',
     checkuser: 'CheckUser LumeX',
     logs: 'Logs',
     build: 'Build APK',
@@ -17,11 +20,14 @@
 
   const SUBTITLES = {
     home: 'Resumo do painel.',
+    vps:'Grupos, prioridade e alternativas para SSH direto',
     configs: 'Gerencie as conexões entregues ao aplicativo.',
     categories: 'Organize as conexões em grupos visíveis no app.',
     cdns: 'Cadastre os domínios/CDNs usados como endpoints.',
     app_configs: 'Crie temas, edite a interface e escolha qual será entregue ao aplicativo.',
     texts: 'Importe ou edite os textos compatíveis com o LumeX. Para usar os dez rótulos, atualize para a versão 5.0.24 ou posterior.',
+    performance: 'Perfis SSH • LumeX VPN 6.0.1 ou posterior',
+    recovery: 'Aplicativo LumeX 6.0 • As alterações valem após atualizar os servidores e iniciar uma nova conexão.',
     checkuser: 'Controle a exibição de informações da conta no aplicativo.',
     logs: 'Acompanhe o log do servidor gRPC em tempo real.',
     build: 'Gere o APK nesta VPS e baixe o arquivo pronto.',
@@ -59,7 +65,7 @@
   const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></svg>';
 
   let current = 'home';
-  let rows = [];
+  let rows = [], vpsEntries = [];
   let dirty = false;
   let loadedRevision = null;
   let themeListRevision = null;
@@ -248,6 +254,89 @@
     }
   }
 
+  async function loadVps(token){
+    const [state,connections]=await Promise.all([api('/api/vps'),api('/api/configs')]);
+    if(token!==buildWatchToken||current!=='vps')return;
+    const entries=state.data;
+    const modesFor=r=>Array.from(new Set(connections.data.filter(p=>String(p.server?.host||p.lx_host||p.server_host||p.host||'').toLowerCase()===r.host.toLowerCase()).map(p=>p.mode||p.type))).join(' · ');
+    const input=(key,label,value='',type='text',extra='')=>`<label>${label}<input required name="${key}" type="${type}" value="${esc(String(value))}" ${extra}></label>`;
+    editor.innerHTML=`<section class="card recovery-card vps610">
+      <h2>Servidores VPS <small>· ${entries.length}</small></h2>
+      <p>Cadastro opcional para SSH direto. As conexões tradicionais continuam independentes. Reúna até seis VPS ativas por grupo, com o mesmo login SSH. A prioridade 1 é a mais alta.</p>
+      <p>O aplicativo mede a disponibilidade TCP na rede do usuário. Abra o perfil no LumeX 6.1 e toque em <strong>Testar VPS e escolher modo</strong>.</p>
+      <div class="vlist"></div>
+      <form autocomplete="off">
+        <h3 id="vtitle">Nova VPS</h3>
+        <div class="vfields">
+        ${input('name','Nome','', 'text','maxlength="60"')}${input('host','IP ou domínio')}
+        ${input('pool','Grupo de alternativas','principal','text','pattern="[A-Za-z0-9_\\-]{1,32}"')}
+        ${input('port','Porta SSH',22,'number','min="1" max="65535"')}
+        ${input('priority','Prioridade',1,'number','min="1" max="99"')}
+        ${input('udp','Porta UDPGW • 0 desliga',0,'number','min="0" max="65535"')}
+        </div>
+        ${input('fingerprint','Fingerprint SHA256 do servidor SSH','','text','placeholder="SHA256:…"')}
+        <label><input type="checkbox" name="active" checked> Publicar no app</label>
+        <p>Confirme a identidade SSH diretamente na VPS. Nunca informe a senha da VPS aqui.</p>
+        <button class="btn primary" type="submit">Salvar VPS</button>
+        <button type="reset" class="btn">Limpar</button>
+      </form>
+      <hr><h3>Backup do cadastro</h3>
+      <p>Cada alteração guarda a versão anterior das VPS. Restaurar substitui apenas esta lista. Uma nova restauração desfaz a última troca.</p>
+      <button class="btn" id="vrestore">Restaurar versão anterior</button>
+      <dialog id="vconfirm"><form autocomplete="off"><h3></h3>
+        <label>Senha do administrador<input name="current" type="password" autocomplete="current-password" required></label>
+        <p role="alert"></p><button type="submit" class="btn primary">Confirmar</button>
+        <button type="button" class="btn">Cancelar</button></form></dialog></section>`;
+    const form=editor.querySelector('.vps610 > form'),list=editor.querySelector('.vlist'),box=editor.querySelector('#vconfirm');
+    let index=-1;
+    const confirmChange=(title,data)=>{
+      const f=box.querySelector('form');
+      f.reset();box.querySelector('h3').textContent=title;box.querySelector('p').textContent='';
+      box.querySelector('[type=button]').onclick=()=>box.close();
+      box.onclose=()=>f.reset();
+      f.onsubmit=async ev=>{
+        ev.preventDefault();
+        if(token!==buildWatchToken||current!=='vps')return;
+        const btn=f.querySelector('[type=submit]');btn.disabled=true;
+        try{
+          const restore=data===null;
+          await api('/api/vps'+(restore?'/restore':''),{method:restore?'POST':'PUT',headers:revisionHeaders(state.revision),
+            body:JSON.stringify({data,force:true,current:f.elements.current.value})});
+          box.close();dirty=false;
+          if(current==='vps'&&token===buildWatchToken){await load();toast('Cadastro de VPS atualizado.');}
+        }catch(e){box.querySelector('p').textContent=e.message;f.reset();}
+        finally{btn.disabled=false;}
+      };
+      box.showModal();
+    };
+    entries.forEach((r,n)=>{
+      const item=document.createElement('article');
+      item.innerHTML=`<strong>${esc(r.name)} · ${r.active?'Ativa':'Pausada'}</strong><p>${esc(r.host)} · SSH ${Number(r.port)} · ${esc(r.pool)} · prioridade ${Number(r.priority)}</p>
+        <small>Outros perfis no endereço · ${esc(modesFor(r)||'nenhum')}</small>
+        <div><button class="btn">Editar</button> <button class="btn">Excluir</button></div>`;
+      const [edit,remove]=item.querySelectorAll('button');
+      edit.onclick=()=>{
+        index=n;editor.querySelector('#vtitle').textContent='Editar VPS';
+        for(const k of Object.keys(r))if(k!=='id'&&form.elements.namedItem(k))form.elements.namedItem(k).value=r[k];
+        form.elements.active.checked=r.active;form.elements.namedItem('name').focus();
+      };
+      remove.onclick=()=>confirmChange('Excluir '+r.name+'?',entries.filter((_,i)=>i!==n));
+      list.append(item);
+    });
+    form.onreset=()=>{index=-1;editor.querySelector('#vtitle').textContent='Nova VPS';};
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      const row=Object.fromEntries(new FormData(form));
+      for(const k of ['port','priority','udp'])row[k]=Number(row[k]);
+      for(const k of ['name','host','pool','fingerprint'])row[k]=row[k].trim();
+      row.active=form.elements.active.checked;
+      row.id=index<0?Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join(''):entries[index].id;
+      const next=entries.slice();next[index<0?next.length:index]=row;
+      confirmChange('Salvar '+row.name+'?',next);
+    };
+    editor.querySelector('#vrestore').onclick=()=>confirmChange('Restaurar o cadastro anterior?',null);
+  }
+
   async function load() {
     if (current === 'categories' && categoryBusy) return;
     const loadToken = ++buildWatchToken;
@@ -259,6 +348,9 @@
     $('#editor').classList.remove('hidden');
     if (current === 'home') return loadOverview(buildWatchToken);
     try {
+      if(current==='vps'){await loadVps(loadToken);return;}
+      if (current === 'performance') { await loadPerformance(loadToken); return; }
+      if (current === 'recovery') { await loadRecovery(loadToken); return; }
       if (current === 'checkuser') {
         await loadCheckUser(loadToken);
         return;
@@ -285,9 +377,10 @@
         return;
       }
       if (current === 'configs') {
-        const res = await Promise.allSettled([api('/api/categories'), api('/api/cdns')]);
+        const res = await Promise.allSettled([api('/api/categories'), api('/api/cdns'),api('/api/vps')]);
         if (loadToken !== buildWatchToken) return;
         if (res[0].status === 'fulfilled') categories = res[0].value.data || [];
+        vpsEntries=res[2]?.status==='fulfilled'?res[2].value.data.filter(v=>v.active):[];
         if (res[1].status === 'fulfilled') cdns = res[1].value.data || [];
       }
       const { data, revision } = await api(`/api/${current}`);
@@ -422,6 +515,92 @@
     return { read, load, disable: state => { controls.forEach(el => { el.disabled = state; }); } };
   }
 
+  async function loadPerformance(token) {
+    const editor = $('#editor');
+    $('#count').textContent = '';
+    editor.textContent = 'Carregando opções…';
+    const state = await api('/api/vpn-performance');
+    if (token !== buildWatchToken || current !== 'performance') return;
+    editor.innerHTML = `<section class="card recovery-card">
+      <h2>Preferências de desempenho</h2>
+      <p>Os usuários podem mudar esses padrões em Motor VPN. As alterações valem após atualizar a lista de servidores e reconectar.</p>
+      <form><fieldset>
+        <label><input type="checkbox" name="gamer"> Ativar Modo Gamer por padrão</label>
+        <p>Confere a porta UDPGW do perfil, mantém o canal a cada 10 segundos de inatividade e descarta os pacotes mais antigos em caso de fila cheia. O UDP continua desligado se o usuário o desativou.</p>
+        <p>O MTU automático fica entre 1280 e 1400. Buffers automáticos usam 8 KiB. Os valores manuais do aplicativo têm prioridade.</p>
+        <label>DNS pelo SSH
+          <select name="dns">
+            <option value="tcp">TCP • DNS do perfil</option>
+            <option value="cf-dot">Cloudflare • DoT</option>
+            <option value="cf-doh">Cloudflare • DoH</option>
+            <option value="google-dot">Google • DoT</option>
+            <option value="google-doh">Google • DoH</option>
+          </select>
+        </label>
+        <p>DoH e DoT encaminham as consultas DNS da porta 53 ao provedor escolhido. Se ele falhar, a consulta falha sem retornar ao DNS comum. O DNS manual ou da rede no celular prevalece sobre o padrão do painel.</p>
+        <button type="submit" class="primary">Salvar alterações</button>
+      </fieldset><p role="status" aria-live="polite"></p></form></section>`;
+    const form = $('form', editor), fields = form.elements;
+    fields.gamer.checked = state.gamer;
+    fields.dns.value = state.dns;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const note = $('[role=status]', form);
+      $('fieldset', form).disabled = true;
+      note.textContent = 'Salvando…';
+      try {
+        const saved = await api('/api/vpn-performance', { method:'PUT', headers:revisionHeaders(state.revision),
+          body: JSON.stringify({ gamer:fields.gamer.checked, dns:fields.dns.value }) });
+        state.revision = saved.revision;
+        note.textContent = 'Configuração salva. Atualize os servidores no aplicativo.';
+      } catch (err) { note.textContent = err.message; }
+      finally { $('fieldset', form).disabled = false; }
+    };
+  }
+
+  async function loadRecovery(token) {
+    const editor = $('#editor');
+    $('#count').textContent = '';
+    editor.textContent = 'Carregando opções…';
+    const state = await api('/api/vpn-recovery');
+    const active = () => token === buildWatchToken && current === 'recovery';
+    if (!active()) return;
+    editor.innerHTML = `<section class="card recovery-card">
+      <h2>Recuperação automática</h2>
+      <p>O aplicativo continua tentando recuperar quedas do motor. Desconectar cancela a recuperação.</p>
+      <form><fieldset>
+        <label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
+        <label><input type="checkbox" name="wake"> Verificar a rede ao desbloquear a tela</label>
+        <h3>Diagnóstico SSH</h3>
+        <label><input type="checkbox" name="probe"> Testar a saída TCP pelo túnel</label>
+        <p>O servidor abre conexões TCP na porta 443 de 1.1.1.1 e, se necessário, 8.8.8.8. Esses destinos veem o IP de saída da VPS. Nenhuma credencial é enviada.</p>
+        <label>Intervalo <select name="interval"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select></label>
+        <label>Falhas consecutivas <select name="failures"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <p>O teste só inicia a recuperação após uma resposta anterior e sem novos dados recebidos. Não mede a velocidade.</p>
+        <button type="submit" class="primary">Salvar alterações</button>
+      </fieldset><p role="status" aria-live="polite"></p></form></section>`;
+    const form = $('form', editor), fields = form.elements;
+    for (const k of ['handover','wake','probe']) fields[k].checked = state[k];
+    for (const k of ['interval','failures']) fields[k].value = state[k];
+    function sync() { fields.interval.disabled = fields.failures.disabled = !fields.probe.checked; }
+    fields.probe.onchange = sync;
+    sync();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const note = $('[role=status]', form);
+      $('fieldset', form).disabled = true;
+      note.textContent = 'Salvando…';
+      try {
+        const saved = await api('/api/vpn-recovery', { method:'PUT', headers:revisionHeaders(state.revision),
+          body: JSON.stringify({ handover:fields.handover.checked, wake:fields.wake.checked,
+            probe:fields.probe.checked, interval:Number(fields.interval.value), failures:Number(fields.failures.value) }) });
+        state.revision = saved.revision;
+        note.textContent = 'Configuração salva. Atualize os servidores no aplicativo.';
+      } catch (err) { note.textContent = err.message; }
+      finally { $('fieldset', form).disabled = false; }
+    };
+  }
+
   async function loadCheckUser(token) {
     const editor = $('#editor');
     editor.innerHTML = '<p class="muted" role="status">Carregando CheckUser…</p>';
@@ -510,7 +689,7 @@
         <details class="cu-help muted">
           <summary>Compatibilidade e funcionamento</summary>
           <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. BHTTP v2 não é compatível. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
-          <p>Em SSH, usa a sessão do perfil sem enviar a senha ao CheckUser. Não abre outra porta para a consulta SSH. Em LXPROTO, o app consulta a URL HTTPS configurada acima com um token individual. O painel não instala serviços na VPS.</p>
+          <p>Em SSH, usa a sessão do perfil sem enviar a senha ao CheckUser. Não abre outra porta para a consulta SSH. Em LXPROTO, o app 5.0.58 ou superior usa a sessão conectada para autorizar a consulta HTTPS. Só o app 5.0.57 precisa de token manual. O painel não instala serviços na VPS.</p>
         </details>
       </form>
     </section>`;
@@ -1288,7 +1467,7 @@
     const mode = connMode(row);
     const srv = row.server && typeof row.server === 'object' ? row.server : {};
     const proxy = row.proxy && typeof row.proxy === 'object' && !Array.isArray(row.proxy) ? row.proxy : {};
-    const addr = connEndpoint(srv.host || row.server_host || row.host || row.servers || (typeof row.server === 'string' ? row.server : ''), srv.port ?? row.server_port ?? row.port);
+    const addr = connEndpoint(row.lx_host || row.resolver || srv.host || row.server_host || row.host || row.servers || (typeof row.server === 'string' ? row.server : ''), row.lx_port ?? srv.port ?? row.server_port ?? row.port);
     const via = connEndpoint(proxy.host || row.proxy_host || (Array.isArray(row.proxy) ? row.proxy[0] : typeof row.proxy === 'string' ? row.proxy : ''), proxy.port ?? row.proxy_port);
     const explicit = String(proxy.protocol || row.proxy_protocol || row.network || '').toUpperCase();
     const transport = ['TCP', 'UDP', 'HTTP', 'HTTPS', 'WS', 'WSS', 'TLS', 'XHTTP', 'BHTTP', 'GRPC'].includes(explicit) ? explicit
@@ -2023,7 +2202,7 @@
     }
 
     if (ft === 'select') {
-      const opts = (f.opts || []).map((o) => `<option ${String(v) === String(o) ? 'selected' : ''}>${esc(o)}</option>`).join('');
+      const opts = (f.opts || []).map((o,i) => `<option value="${esc(o)}" ${String(v) === String(o) ? 'selected' : ''}>${esc(f.labels?.[i]??o)}</option>`).join('');
       const extra = v && !(f.opts || []).map(String).includes(String(v))
         ? `<option value="${esc(v)}" selected>${esc(v)}</option>` : '';
       return `<label class="fld"><span>${esc(f.l)}</span><select id="${id}" data-k="${f.k}">${extra}${opts}</select></label>`;
@@ -2124,6 +2303,7 @@
           return true;
         });
         if (!visible.length) return '';
+        if(label==='MasterDNS avançado')return `<details class="fld wide"><summary>MasterDNS avançado</summary><p>O motor testa o MTU automaticamente. Deixe os limites vazios para manter os padrões.</p><div class="form-grid">${visible.map(f=>fieldHtml(c,f)).join('')}</div></details>`;
         return `<fieldset>
           <legend>${esc(label)}</legend>
           <div class="form-grid">${visible.map((f) => fieldHtml(c, f)).join('')}</div>
@@ -2167,6 +2347,26 @@
     </section>`;
     $('#modal').classList.remove('hidden');
     document.body.classList.add('connection-editor-open');
+    const sourceHost=$('#modal input[data-k="server_host"],#modal input[data-k="lx_host"]');
+    if(sourceHost&&vpsEntries.length){
+      const label=document.createElement('label');
+      label.className='mode-label';
+      label.textContent='Usar endereço de VPS cadastrada';
+      const picker=document.createElement('select');
+      picker.id='vpsAddress';
+      picker.style.cssText='width:100%;margin:6px 0 12px;padding:10px;border-radius:8px';
+      picker.add(new Option('Manter endereço manual',''));
+      vpsEntries.forEach(v=>picker.add(new Option(v.name+' • '+v.host,v.host)));
+      picker.onchange=()=>{
+        if(!picker.value)return;
+        sourceHost.value=picker.value;
+        sourceHost.dispatchEvent(new Event('input',{bubbles:true}));
+        sourceHost.dispatchEvent(new Event('change',{bubbles:true}));
+        picker.value='';
+        toast('Endereço copiado. Confira a porta e a chave do protocolo.');
+      };
+      label.appendChild(picker);$('#modal .mode-picker').after(label);
+    }
 
     $('#mClose').addEventListener('click', closeEditor);
     $('#mCancel').addEventListener('click', closeEditor);
@@ -2408,10 +2608,10 @@
 
   async function saveEditor() {
     if (!collectForm(editorDraft)) return;
-    if (String(editorDraft.mode || editorDraft.type || '').toUpperCase() === 'DNSTT') {
+    if (['DNSTT','SLIPSTREAM','VAYDNS','MASTERDNS','SOAR'].includes(String(editorDraft.mode || editorDraft.type || '').toUpperCase())) {
       const fingerprint = String(editorDraft.ssh_fingerprint || '').trim();
       if (!/^SHA256:[A-Za-z0-9+/]{43}$/.test(fingerprint)) {
-        toast('Informe o fingerprint SHA256 da chave do servidor SSH (não a chave pública DNSTT).', 'err');
+        toast('Informe o fingerprint SHA256 da chave do servidor SSH.', 'err');
         $('#modal [data-k="ssh_fingerprint"]')?.focus();
         return;
       }
@@ -2589,8 +2789,8 @@
     $('#search').value = '';
     const isLogs = file === 'logs';
     const isBuild = file === 'build';
-    const isReadonly = isLogs || isBuild || file === 'home' || file === 'checkuser';
-    $('.search-wrap').classList.toggle('hidden', file === 'home' || file === 'checkuser');
+    const isReadonly = isLogs || isBuild || file === 'home' || file === 'checkuser' || file === 'recovery' || file === 'performance' || file === 'vps';
+    $('.search-wrap').classList.toggle('hidden', file === 'home' || file === 'checkuser' || file === 'recovery' || file === 'performance' || file === 'vps');
     const group = $('#tabs .active')?.closest('details');
     if (group) group.open = true;
     updateDirtyBar();
@@ -2624,7 +2824,7 @@
   }
 
   async function loadMeta() {
-    const res = await Promise.allSettled([api('/api/categories'), api('/api/cdns')]);
+    const res = await Promise.allSettled([api('/api/categories'), api('/api/cdns'),api('/api/vps')]);
     if (res[0].status === 'fulfilled') categories = res[0].value.data || [];
     if (res[1].status === 'fulfilled') cdns = res[1].value.data || [];
   }

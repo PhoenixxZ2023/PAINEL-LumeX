@@ -92,6 +92,7 @@ const stringFields = {
 function validateRows(resource, rows) {
   if (!isRowList(rows)) throw new DataError(400, 'Informe uma lista de objetos JSON válidos.');
   validateJson(rows);
+  if(resource==='vps')require('./vps').validate(rows,reason=>{throw new DataError(400,reason);});
   for (const [index, row] of rows.entries()) {
     const badField = field => {
       throw new DataError(400, 'Item ' + (index + 1) + ': campo "' + field + '" inválido.');
@@ -108,6 +109,7 @@ function validateRows(resource, rows) {
         if (value != null && !isRecord(value) && typeof value !== 'string' && !legacyId) badField(name);
       }
       const mode = String(row.mode || row.type || '').trim().toUpperCase();
+      require("./protocols602").validate(row,mode,badField);
       // Legacy profiles may lack a pin; keep them editable without blocking other rows.
       if (mode === 'DNSTT' && row.ssh_fingerprint != null && row.ssh_fingerprint !== '' &&
           (typeof row.ssh_fingerprint !== 'string' ||

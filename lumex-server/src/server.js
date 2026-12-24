@@ -1,3 +1,4 @@
+const protocols602 = require('./protocols602');
 const fs = require('fs');
 const path = require('path');
 const { createPublicKey } = require('node:crypto');
@@ -40,6 +41,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(CERTS_DIR, { recursive: true });
 
 const FILES = {
+  vps: path.join(DATA_DIR,'vps.json'),
   configs: path.join(DATA_DIR, 'configs.json'),
   categories: path.join(DATA_DIR, 'categories.json'),
   cdns: path.join(DATA_DIR, 'cdns.json'),
@@ -83,7 +85,8 @@ function restoreJsonArray(key, revision) {
   if (backup.raw === null) throw new DataError(404, 'Nenhum arquivo de backup (.bak) disponível.');
   const data = parse(backup, [], isRowList);
   validateRows(key, data);
-  writeAtomic(file, encode(data));
+  if(key==='vps')commit(file,current,data,true);
+  else writeAtomic(file, encode(data));
   return readResource(key);
 }
 
@@ -95,6 +98,10 @@ function jsonDataError(res, error, defaultStatus = 500) {
   return res.status(status).json(body);
 }
 
+const { RecoverySettings } = require('./recovery_settings');
+const { PerformanceSettings } = require('./performance_settings');
+const performanceSettings = new PerformanceSettings(DATA_DIR);
+const recoverySettings = new RecoverySettings(DATA_DIR);
 const checkUserSettings = new CheckUserSettings(DATA_DIR);
 
 const themeStore = new ThemeStore({
@@ -150,9 +157,12 @@ function attachSignature(call, payloadStr) {
 function mobileProfiles(call) {
   const capabilities = new Set(call.metadata.get('x-lumex-capabilities')
     .filter(value => typeof value === 'string').flatMap(value => value.split(',').map(cap => cap.trim())));
-  return readJsonArray('configs').filter(c => {
+  const published=readJsonArray('configs').filter(c => {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
+    if(mode==='MASTERDNS_SOCKS5'||(mode==='MASTERDNS'&&Number(c.md_cipher||5)!==5))return capabilities.has('lx-master-611');
+    if (mode==='SOAR'||mode==='MASTERDNS') return capabilities.has('lx-dns-603');
+    if (protocols602.modes.has(mode)) return capabilities.has('lx-protocols-602');
     if (mode === 'SSH_HCR2') return capabilities.has('ssh-hcr2');
     if (mode === 'SSH_HCR_FORJADO') return capabilities.has('ssh-hcr-forjado');
     if (mode === 'SSH_HCR_GAME') return capabilities.has('ssh-hcr-game');
@@ -163,6 +173,12 @@ function mobileProfiles(call) {
     if (mode === 'SSH_BHTTP2') return capabilities.has('ssh-bhttp2');
     return true;
   }).map(normalizeConfigForApp);
+  for(const p of published){delete p.lx_pool;delete p.lx_priority;}
+  if(capabilities.has('lx-vps-610')){
+    const ids=new Set(published.map(p=>String(p.id)));
+    for(const v of require('./vps').mobile(readJsonArray('vps')))if(!ids.has(v.id))published.push(v);
+  }
+  return published;
 }
 
 function normalizeConfigForApp(c) {
@@ -173,6 +189,7 @@ function normalizeConfigForApp(c) {
     for (const key of ['auth', 'username', 'password']) delete out[key];
   }
   const mode = String(out.mode || out.type || '').trim().toUpperCase();
+  if (protocols602.modes.has(mode)) return protocols602.mobile(out,mode);
   if (mode === 'DNSTT' && typeof out.ssh_fingerprint === 'string') {
     out.ssh_fingerprint = out.ssh_fingerprint.trim();
   }
@@ -194,6 +211,8 @@ function normalizeConfigForApp(c) {
 }
 
 function toApiFormat(c) {
+  const mode602=String(c.mode||c.type||'').trim().toUpperCase();
+  if(protocols602.modes.has(mode602))return protocols602.mobile(c,mode602);
   const hcrDedicated = ['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(String(c.mode || c.type || '').trim().toUpperCase());
   return {
     id: c.id,
@@ -261,6 +280,8 @@ async function startGrpc() {
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           endpoints: readJsonArray('cdns'),
           texts: readJsonArray('texts'),
+          vpnPerformance: performanceSettings.mobile(),
+          vpnRecovery: recoverySettings.mobile(),
           ...checkUserSettings.mobileSettings()
         });
         attachSignature(call, data);
@@ -315,6 +336,8 @@ async function startGrpc() {
           configs: readJsonArray('configs'),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
           cdns: readJsonArray('cdns'),
+          vpnPerformance: performanceSettings.mobile(),
+          vpnRecovery: recoverySettings.mobile(),
           ...checkUserSettings.mobileSettings(),
         });
         const hash = sha256Hex(combined);
@@ -456,6 +479,11 @@ app.use((req, res, next) => {
   if (PANEL_HTTPS_ONLY && !req.secure) return res.status(403).send('Acesse o Painel LumeX pelo endereço HTTPS.');
   return next();
 });
+app.use((req,res,next)=>{
+  res.set('X-Content-Type-Options','nosniff').set('Referrer-Policy','no-referrer').set('X-Frame-Options','DENY');
+  if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 app.use(auth.middleware(path.join(PUBLIC_DIR, 'login.html')));
 app.use(express.static(PUBLIC_DIR));
@@ -537,6 +565,24 @@ app.get('/api/status', (_req, res) => {
     host: PUBLIC_HOST,
     tls: USE_TLS,
   });
+});
+
+app.get('/api/vpn-performance', (_req, res) => {
+  try { res.json(performanceSettings.read()); }
+  catch (e) { jsonDataError(res, e); }
+});
+app.put('/api/vpn-performance', (req, res) => {
+  try { res.json(performanceSettings.update(req.body, req.get('If-Match'))); }
+  catch (e) { jsonDataError(res, e); }
+});
+
+app.get('/api/vpn-recovery', (_req, res) => {
+  try { res.json(recoverySettings.read()); }
+  catch (e) { jsonDataError(res, e); }
+});
+app.put('/api/vpn-recovery', (req, res) => {
+  try { res.json(recoverySettings.update(req.body, req.get('If-Match'))); }
+  catch (e) { jsonDataError(res, e); }
 });
 
 app.get('/api/checkuser', (_req, res) => {
@@ -746,6 +792,15 @@ app.get('/api/logs', (req, res) => {
 });
 
 // CRUD genérico dos JSONs (configs, categories, cdns, texts, app_configs)
+function authorizeVps(req,res){
+  if(req.params.resource!=='vps')return true;
+  if(rejectIfLocked(req,res))return false;
+  if(typeof req.body?.current!=='string'||!req.body.current||req.body.current.length>2048||!auth.verify(auth.state().user,req.body.current)){
+    loginLimiter.fail(req.ip);
+    res.status(403).json({error:'Confirme a senha do administrador.'});return false;
+  }
+  loginLimiter.success(req.ip);return true;
+}
 app.get('/api/:resource', (req, res) => {
   const { resource } = req.params;
   if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
@@ -754,6 +809,7 @@ app.get('/api/:resource', (req, res) => {
 });
 
 app.put('/api/:resource', (req, res) => {
+  if(!authorizeVps(req,res))return;
   const { resource } = req.params;
   if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
   try {
@@ -767,6 +823,7 @@ app.put('/api/:resource', (req, res) => {
 });
 
 app.post('/api/:resource/restore', (req, res) => {
+  if(!authorizeVps(req,res))return;
   const { resource } = req.params;
   if (!Object.hasOwn(FILES, resource)) return res.status(404).json({ error: 'Recurso desconhecido.' });
   try {
