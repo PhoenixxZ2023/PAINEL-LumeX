@@ -6,11 +6,13 @@ Repositório oficial: [`PhoenixxZ2023/PAINEL-LumeX`](https://github.com/Phoenixx
 
 ---
 
-## LumeX VPN 6.2.0 • ARM64
+## LumeX VPN 6.3.0 oficial • ARM64
 
-Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.2.0 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `17ca6e4218787ca13b4d2b342ccdd7d5e67829d78cffc607cdf0c534a2037ab6`.
+Em **CheckUser LumeX → Minha conta**, configure a abertura automática, o aviso de vencimento e os modos e perfis excluídos. A consulta SSH usa a sessão autenticada. LXPROTO BHTTP e XHTTP continuam em /v1/checkuser. Para os demais modos habilitados, a consulta manual exige código individual e cadastro separado no [VPS-MANAGER](https://github.com/PhoenixxZ2023/VPS-MANAGER/tree/release/6.3.0). Use HTTPS com o caminho /v2/account. Os códigos ficam fora do painel. Faça backup do checkuser.json antes de atualizar e restaure o arquivo antigo se voltar à 6.2.0.
 
-Em **Aplicativo → Modo Gamer**, configure as sugestões de jogos, perfis por rede, avisos e código da versão disponível. Use o código 620 para a 6.2.0. O aparelho confirma a seleção dos apps e do perfil. O motor gVisor é opcional e experimental para SSH IPv4. O padrão SSH permanece BTUN.
+Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.3.0 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `99a3768dbc77dff2c48bf116c6b8bda06cbe2ddb9cfd0411a9c0c6eca7618970`.
+
+Em **Aplicativo → Modo Gamer**, configure as sugestões de jogos, perfis por rede, avisos e código da versão disponível. Use o código 630 para a 6.3.0. O aparelho confirma a seleção dos apps e do perfil. O motor gVisor é opcional e experimental para SSH IPv4. O padrão SSH permanece BTUN.
 
 Em **Servidores VPS**, importe ou exporte o JSON de VPS e consulte o relatório da opção 25 do VPS-MANAGER. O relatório representa o momento da exportação. Confira o destino e a impressão digital SSH antes de ativar.
 
@@ -384,7 +386,7 @@ ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
 CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
 
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
-6.2.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+6.3.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a

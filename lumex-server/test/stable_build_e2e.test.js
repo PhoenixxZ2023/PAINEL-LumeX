@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 6.3.0 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_630_COMPACT', name: 'LumeX-VPN-6.3.0-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.3\.0/, version: '6.3.0', versionCode: 630, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 6.2.0 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_620_COMPACT', name: 'LumeX-VPN-6.2.0-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 6\.2\.0/, version: '6.2.0', versionCode: 620, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
   },
@@ -295,13 +299,13 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['6.2.99'] = { ...catalog['5.0.8'], label: 'fixture 6.2.99' };
+    catalog['6.3.99'] = { ...catalog['5.0.8'], label: 'fixture 6.3.99' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.2.99.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.3.99.apk'), 'upload incompleto');
     if (variant.arm64) {
-      catalog['6.2.99'].arm64 = catalog['5.0.49'].arm64;
+      catalog['6.3.99'].arm64 = catalog['5.0.49'].arm64;
       fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.2.99-arm64.apk'), 'upload incompleto');
+      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.3.99-arm64.apk'), 'upload incompleto');
     }
   }
   const grpcPort = await freePort();
@@ -393,7 +397,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.equal(received.sha256, createHash('sha256').update(bytes).digest('hex'));
     assert.equal(fs.statSync(installedBase).size, bytes.length);
     assert.ok(!fs.readdirSync(path.dirname(installedBase)).some(file => file.endsWith('.part')));
-    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.2.99.apk'), 'utf8'), 'upload incompleto');
+    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-6.3.99.apk'), 'utf8'), 'upload incompleto');
   }
 
   const performancePolicy = { gamer:true, dns:'cf-dot' };
@@ -507,7 +511,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-6.2.99${variant.arm64 ? '-arm64' : ''}.apk`));
+  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-6.3.99${variant.arm64 ? '-arm64' : ''}.apk`));
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');

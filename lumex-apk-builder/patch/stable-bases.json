@@ -1,4 +1,11 @@
 {
+  "6.3.0": {
+    "arm64Compact": {
+      "sha256": "99a3768dbc77dff2c48bf116c6b8bda06cbe2ddb9cfd0411a9c0c6eca7618970",
+      "label": "VPN 6.3.0 (CheckUser 2.0, ARM64 compacto)",
+      "bytes": 56782340
+    }
+  },
   "6.2.0": {
     "arm64Compact": {
       "sha256": "17ca6e4218787ca13b4d2b342ccdd7d5e67829d78cffc607cdf0c534a2037ab6",

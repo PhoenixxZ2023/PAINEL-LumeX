@@ -41,8 +41,17 @@ function validLxprotoUrl(value) {
     return false;
   }
 }
-const settingsKeys = ['checkUserEnabled', 'checkUserAppearance', 'checkUserLxprotoUrl'];
+const settingsKeys = ['checkUserV2', 'checkUserEnabled', 'checkUserAppearance', 'checkUserLxprotoUrl'];
+const validV2 = v => ownKeys(v, ['auto','details','url','days','message','blockedModes','blockedProfiles']) &&
+  typeof v.auto === 'boolean' && typeof v.details === 'boolean' &&
+  (v.url === '' || (typeof v.url === 'string' && v.url.endsWith('/v2/account') &&
+    validLxprotoUrl(v.url.slice(0,-11) + '/v1/checkuser'))) &&
+  integer(v.days,0,30) && typeof v.message === 'string' && v.message.trim().length > 0 &&
+  v.message.length <= 100 && !/[\x00-\x1f]/.test(v.message) &&
+  [v.blockedModes,v.blockedProfiles].every(list => Array.isArray(list) && list.length <= 256 &&
+    list.every(id => typeof id === 'string' && /^[A-Za-z0-9_.-]{1,96}$/.test(id)));
 const valid = value => isRecord(value) && Object.hasOwn(value, 'checkUserEnabled') &&
+  (!Object.hasOwn(value, 'checkUserV2') || validV2(value.checkUserV2)) &&
   typeof value.checkUserEnabled === 'boolean' &&
   Object.keys(value).every(key => settingsKeys.includes(key)) &&
   (!Object.hasOwn(value, 'checkUserAppearance') || validAppearance(value.checkUserAppearance)) &&
@@ -74,7 +83,7 @@ class CheckUserSettings {
   enabled() { return this.mobileSettings().checkUserEnabled; }
 
   update(data, revision) {
-    if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Use uma URL HTTPS terminada em /v1/checkuser, sem credenciais ou parâmetros. Confira também a opção de ativação e o estilo.');
+    if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Use uma URL HTTPS terminada em /v1/checkuser, sem credenciais ou parâmetros. Para contas vinculadas use HTTPS com /v2/account. Confira o aviso, os IDs e o estilo.');
     const snap = snapshot(this.file);
     requireRevision(revision, snap.revision);
     let previous = {};

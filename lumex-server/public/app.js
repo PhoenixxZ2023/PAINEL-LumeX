@@ -677,6 +677,17 @@
       <h2 id="checkuserTitle">CheckUser LumeX</h2>
       <p class="muted">Mostre usuário, vencimento e limite de conexões no app.</p>
       <form class="checkuser-form">
+        <details class="cu-help" id="cuV2">
+          <summary>Minha conta • CheckUser 2.0 (app 6.3.0)</summary>
+          <p><label><input type="checkbox" id="cuAuto"> Abrir automaticamente após autenticação SSH ou LXPROTO BHTTP/XHTTP</label></p>
+          <p><label><input type="checkbox" id="cuDetails"> Mostrar servidor e modo no aplicativo</label></p>
+          <p><label>API opcional de contas vinculadas <input style="width:100%" id="cuApi" type="url" placeholder="https://vpn.exemplo.com:2053/v2/account"></label></p>
+          <p class="muted">A consulta por código é manual. O código é individual e deve ficar fora do painel. O serviço mantém um cadastro separado na VPS.</p>
+          <p><label>Avisar quando faltarem até <input id="cuDays" type="number" min="0" max="30" required> dias (0 desativa)</label></p>
+          <p><label>Aviso de vencimento <input style="width:100%" id="cuMessage" maxlength="100" required></label></p>
+          <p><label>Modos excluídos, separados por vírgula <input style="width:100%" id="cuModes" placeholder="SSH_PROXY, VLESS"></label></p>
+          <p><label>IDs de perfis excluídos <input style="width:100%" id="cuProfiles" placeholder="vps-1, vps-2"></label></p>
+        </details>
         <label class="checkuser-control" for="checkuserEnabled">
           <span>Permitir CheckUser no aplicativo</span>
           <span class="cu-switch">
@@ -751,7 +762,7 @@
         </section>
         <details class="cu-help muted">
           <summary>Compatibilidade e funcionamento</summary>
-          <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. BHTTP v2 não é compatível. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
+          <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. Na 6.3.0 também aceita BHTTP v2, SSH proxy, SSL, SSH XHTTP e túneis DNS que autenticam por SSH. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
           <p>Em SSH, usa a sessão do perfil sem enviar a senha ao CheckUser. Não abre outra porta para a consulta SSH. Em LXPROTO, o app 5.0.58 ou superior usa a sessão conectada para autorizar a consulta HTTPS. Só o app 5.0.57 precisa de token manual. O painel não instala serviços na VPS.</p>
         </details>
       </form>
@@ -760,6 +771,22 @@
     const lxprotoUrl = $('#checkuserLxprotoUrl', editor);
     lxprotoUrl.value = savedLxprotoUrl; // Valor validado pelo servidor, não interpolado no HTML.
     const form = $('.checkuser-form', editor);
+    const v2 = state.checkUserV2 || {};
+    const field = id => $('#cu'+id,form);
+    field('Auto').checked = v2.auto !== false;
+    field('Details').checked = v2.details !== false;
+    field('Api').value = v2.url || '';
+    field('Days').value = v2.days ?? 3;
+    field('Message').value = v2.message || 'Vencimento próximo';
+    field('Modes').value = (v2.blockedModes || []).join(', ');
+    field('Profiles').value = (v2.blockedProfiles || []).join(', ');
+    const entries = id => field(id).value.split(',').map(x=>x.trim()).filter(Boolean);
+    const readV2 = () => ({
+      auto:field('Auto').checked, details:field('Details').checked, url:field('Api').value.trim(),
+      days:Number(field('Days').value), message:field('Message').value.trim(),
+      blockedModes:entries('Modes').map(x=>x.toUpperCase()), blockedProfiles:entries('Profiles')
+    });
+    let savedV2 = JSON.stringify(readV2());
     const button = $('button[type=submit]', form);
     const status = $('.checkuser-status', form);
     const showState = () => { status.textContent = saved ? 'Status: ativado' : 'Status: desativado'; };
@@ -768,8 +795,8 @@
     let savedAppearance;
     const changed = () => {
       const urlChanged = lxprotoUrl.value.trim() !== savedLxprotoUrl;
-      const dirty = toggle.checked !== saved || urlChanged || JSON.stringify(appearance.read()) !== savedAppearance;
-      if (!saving) button.textContent = urlChanged ? 'Salvar configuração' : 'Aplicar tema';
+      const dirty = JSON.stringify(readV2()) !== savedV2 || toggle.checked !== saved || urlChanged || JSON.stringify(appearance.read()) !== savedAppearance;
+      if (!saving) button.textContent = urlChanged || JSON.stringify(readV2()) !== savedV2 ? 'Salvar configuração' : 'Aplicar tema';
       button.disabled = saving || !dirty;
       if (!dirty) showState();
       else if (!saving) status.textContent = 'Alteração não salva.';
@@ -777,6 +804,7 @@
     const appearance = setupCheckUserAppearance(form, state.checkUserAppearance, changed);
     savedAppearance = JSON.stringify(appearance.read());
     toggle.addEventListener('change', changed);
+    field("V2").addEventListener("input",changed);
     lxprotoUrl.addEventListener('input', changed);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -790,17 +818,19 @@
         const next = await api('/api/checkuser', {
           method: 'PUT', headers: revisionHeaders(revision),
           body: JSON.stringify({ checkUserEnabled: enabled, checkUserAppearance: appearance.read(),
-            checkUserLxprotoUrl: url || null }),
+            checkUserLxprotoUrl: url || null, checkUserV2:readV2() }),
         });
         if (token !== buildWatchToken || current !== 'checkuser') return;
         saved = next.checkUserEnabled === true;
         savedLxprotoUrl = next.checkUserLxprotoUrl || '';
+        savedV2 = JSON.stringify(next.checkUserV2 || readV2());
         revision = next.revision;
         toggle.checked = saved;
         lxprotoUrl.value = savedLxprotoUrl;
         appearance.load(next.checkUserAppearance);
         savedAppearance = JSON.stringify(appearance.read());
         showState();
+        changed();
         toast('Configuração do CheckUser salva.', 'ok');
       } catch (e) {
         if (token !== buildWatchToken || current !== 'checkuser') return;
