@@ -264,6 +264,11 @@
       <h2>Servidores VPS <small>· ${entries.length}</small></h2>
       <p>Cadastro opcional para SSH direto. As conexões tradicionais continuam independentes. Reúna até seis VPS ativas por grupo, com o mesmo login SSH. A prioridade 1 é a mais alta.</p>
       <p>O aplicativo mede a disponibilidade TCP na rede do usuário. Abra o perfil no LumeX 6.1 e toque em <strong>Testar VPS e escolher modo</strong>.</p>
+      <details><summary>Transferência de perfis e diagnóstico da VPS</summary>
+      <p>Confira o endereço e a impressão digital antes de confirmar. A importação acrescenta VPS ao cadastro.</p>
+      <button class="btn" id="saveVps">Exportar JSON</button>
+      <label>Importar VPS ou abrir relatório do roteador<input type="file" id="loadVps" accept=".json"></label>
+      <pre id="routerReport" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
       <div class="vlist"></div>
       <form autocomplete="off">
         <h3 id="vtitle">Nova VPS</h3>
@@ -308,6 +313,26 @@
         finally{btn.disabled=false;}
       };
       box.showModal();
+    };
+    editor.querySelector('#saveVps').onclick=()=>{
+      const a=document.createElement('a');a.download='lumex-vps.json';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'lumex-vps-1',vps:entries},null,2)],{type:'application/json'}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+    editor.querySelector('#loadVps').onchange=async ev=>{
+      const file=ev.target.files[0];ev.target.value='';if(!file)return;
+      const report=editor.querySelector('#routerReport');
+      try{
+        if(file.size>256*1024)throw Error('Limite de 256 KiB.');
+        const obj=JSON.parse(await file.text());
+        if(obj.format==='lumex-router-1'&&Array.isArray(obj.routes)){
+          report.textContent='Relatório local • '+String(obj.time||'')+'\n'+obj.routes.map(r=>r.kind+' '+r.name+' • '+r.port+' → '+r.target+' • '+r.status).join('\n');return;
+        }
+        if(obj.format!=='lumex-vps-1'||!Array.isArray(obj.vps)||!obj.vps.length||entries.length+obj.vps.length>100)throw Error('Revise o formato ou a quantidade de VPS.');
+        const rows=obj.vps;
+        if(!rows.every(r=>r&&typeof r.host==='string'&&typeof r.fingerprint==='string'))throw Error('Cadastro incompleto.');
+        confirmChange('Adicionar '+rows.length+' VPS? '+rows.map(r=>r.host+':'+r.port+' '+r.fingerprint).join(' • '),[...entries,...rows]);
+      }catch(e){report.textContent='Falha na leitura. '+e.message;}
     };
     entries.forEach((r,n)=>{
       const item=document.createElement('article');
@@ -525,6 +550,14 @@
       <h2>Preferências de desempenho</h2>
       <p>Os usuários podem mudar esses padrões em Motor VPN. As alterações valem após atualizar a lista de servidores e reconectar.</p>
       <form><fieldset>
+        <label>Motor SSH • Android 6.1.2+
+          <select name="engine">
+            <option value="btun">BTUN • padrão</option>
+            <option value="hev">HEV</option>
+            <option value="gvisor">gVisor Netstack • experimental IPv4</option>
+          </select>
+        </label>
+        <p data-gvisor-notice role="note" aria-live="polite" hidden><strong>gVisor experimental</strong><br>O gVisor pode melhorar a estabilidade da conexão, mas também pode consumir mais bateria e usar mais memória RAM. O efeito varia conforme o aparelho e a rede.</p><p>Aplica-se a perfis SSH quando o celular usa Automático. A seleção manual tem prioridade. Se o gVisor não iniciar, o app tenta o HEV.</p>
         <label><input type="checkbox" name="gamer"> Ativar Modo Gamer por padrão</label>
         <p>Confere a porta UDPGW do perfil, mantém o canal a cada 10 segundos de inatividade e descarta os pacotes mais antigos em caso de fila cheia. O UDP continua desligado se o usuário o desativou.</p>
         <p>O MTU automático fica entre 1280 e 1400. Buffers automáticos usam 8 KiB. Os valores manuais do aplicativo têm prioridade.</p>
@@ -542,6 +575,36 @@
       </fieldset><p role="status" aria-live="polite"></p></form></section>`;
     const form = $('form', editor), fields = form.elements;
     fields.gamer.checked = state.gamer;
+    fields.engine.value = state.engine || 'btun';
+    const showCost=()=>form.querySelector('[data-gvisor-notice]').hidden=fields.engine.value!=='gvisor';
+    fields.engine.addEventListener('change',showCost);showCost();
+    const extra=document.createElement('section');
+    extra.innerHTML=`<h3>Jogos e redes • 6.2.0</h3>
+      <label>Jogos sugeridos • um pacote Android por linha<textarea name="games" rows="3" placeholder="com.exemplo.jogo"></textarea></label>
+      <p>A lista complementa os jogos identificados no celular. O usuário escolhe quais apps entram na VPN.</p>
+      <label>Rede = ID do perfil<textarea name="networks" rows="4" placeholder="wifi=perfil-casa&#10;mobile=perfil-movel"></textarea></label>
+      <p>Use wifi, mobile, 4g, 5g ou o código MCC+MNC da operadora. A operadora tem prioridade. O usuário confirma a troca em Motor VPN.</p>
+      <details><summary>Consultar IDs dos perfis</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+      <label>Aviso no app<input name="event" maxlength="140"></label>
+      <label>Código da versão disponível • 0 desliga o aviso<input name="latest" type="number" min="0" max="2100000000"></label>`;
+    form.querySelector('fieldset').insertBefore(extra,form.querySelector('[type=submit]'));
+    fields.games.value=(state.games||[]).join('\n');
+    fields.networks.value=Object.entries(state.networks||{}).map(([k,v])=>k+'='+v).join('\n');
+    fields.latest.value=state.latest||0;fields.event.value=state.event||'';
+    Promise.all([api('/api/configs'),api('/api/vps')]).then(([c,v])=>{
+      extra.querySelector('pre').textContent=[...c.data,...v.data.filter(x=>x.active).map(x=>({...x,id:'vps-'+x.id}))].map(x=>x.name+' • '+x.id).join('\n')||'Nenhum perfil.';
+    }).catch(()=>extra.querySelector('pre').textContent='Não foi possível carregar os IDs.');
+    function read620(){
+      const networks=Object.create(null);
+      for(const raw of fields.networks.value.split('\n')){
+        if(!raw.trim())continue;
+        const pair=raw.toLowerCase().split('=');
+        const key=pair[0].trim();
+        if(pair.length!==2||!key||Object.hasOwn(networks,key))throw Error('Use uma rede por linha, sem repetições.');
+        networks[key]=raw.split('=')[1].trim();
+      }
+      return {games:[...new Set(fields.games.value.split(/\s+/).filter(Boolean))],networks,event:fields.event.value.trim(),latest:Number(fields.latest.value)};
+    }
     fields.dns.value = state.dns;
     form.onsubmit = async e => {
       e.preventDefault();
@@ -550,7 +613,7 @@
       note.textContent = 'Salvando…';
       try {
         const saved = await api('/api/vpn-performance', { method:'PUT', headers:revisionHeaders(state.revision),
-          body: JSON.stringify({ gamer:fields.gamer.checked, dns:fields.dns.value }) });
+          body: JSON.stringify({ gamer:fields.gamer.checked, dns:fields.dns.value, engine:fields.engine.value,...read620() }) });
         state.revision = saved.revision;
         note.textContent = 'Configuração salva. Atualize os servidores no aplicativo.';
       } catch (err) { note.textContent = err.message; }

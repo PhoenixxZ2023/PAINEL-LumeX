@@ -6,9 +6,13 @@ Repositório oficial: [`PhoenixxZ2023/PAINEL-LumeX`](https://github.com/Phoenixx
 
 ---
 
-## LumeX VPN 6.1.1 • ARM64
+## LumeX VPN 6.2.0 • ARM64
 
-Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.1.1 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `0f5a47a37aa30654c2a96c19392363d2d32bc6889757b5ceacc89dbab9c97bbc`.
+Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.2.0 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `17ca6e4218787ca13b4d2b342ccdd7d5e67829d78cffc607cdf0c534a2037ab6`.
+
+Em **Aplicativo → Modo Gamer**, configure as sugestões de jogos, perfis por rede, avisos e código da versão disponível. Use o código 620 para a 6.2.0. O aparelho confirma a seleção dos apps e do perfil. O motor gVisor é opcional e experimental para SSH IPv4. O padrão SSH permanece BTUN.
+
+Em **Servidores VPS**, importe ou exporte o JSON de VPS e consulte o relatório da opção 25 do VPS-MANAGER. O relatório representa o momento da exportação. Confira o destino e a impressão digital SSH antes de ativar.
 
 O cadastro manual por protocolo continua disponível. O vínculo com uma VPS é opcional. Para MasterDNS, selecione SSH ou SOCKS5 e informe o domínio, o método e até seis resolvedores IPv4 distintos. Comece com MTU automática. O usuário informa a chave no aplicativo. No modo SOCKS5 não há conta SSH individual nem CheckUser SSH. No VPS-MANAGER, abra `menussh` → 02 → 24.
 
@@ -380,7 +384,7 @@ ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
 CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
 
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
-6.1.1 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+6.2.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a

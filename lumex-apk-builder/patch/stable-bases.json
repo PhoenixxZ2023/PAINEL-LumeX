@@ -1,4 +1,18 @@
 {
+  "6.2.0": {
+    "arm64Compact": {
+      "sha256": "17ca6e4218787ca13b4d2b342ccdd7d5e67829d78cffc607cdf0c534a2037ab6",
+      "label": "VPN 6.2.0 (redes e jogos, ARM64 compacto)",
+      "bytes": 56781764
+    }
+  },
+  "6.1.2": {
+    "arm64Compact": {
+      "sha256": "002af0c09ef36b726c671b8b777d59791caaa54b9175a508567ac1df57f9efd5",
+      "label": "VPN 6.1.2 (gVisor experimental, ARM64 compacto)",
+      "bytes": 56777800
+    }
+  },
   "6.1.1": {
     "arm64Compact": {
       "sha256": "0f5a47a37aa30654c2a96c19392363d2d32bc6889757b5ceacc89dbab9c97bbc",
