@@ -2252,9 +2252,57 @@
     return '';
   }
 
+  function profilePng(value){
+    if(typeof value!=='string'||value.length>2048)return '';
+    try{
+      const url=new URL(value.trim());
+      if(url.protocol!=='https:'||url.username||url.password||!/[.]png$/i.test(url.pathname))return '';
+      url.hash='';
+      return url.href;
+    }catch{return '';}
+  }
+  function bindIconPreview(){
+    const input=$('#f_icon');
+    if(!input)return;
+    const preview=$('#lxIconPreview'),message=$('#lxIconStatus');
+    let timer;
+    function update(){
+      clearTimeout(timer);
+      preview.replaceChildren();
+      const src=profilePng(input.value);
+      message.textContent=!input.value.trim()?'Sem imagem. O app usará o ícone do tema.':
+        !src?'Use um endereço HTTPS direto com final .png.':'Carregando prévia…';
+      if(!src)return;
+      timer=setTimeout(()=>{
+        if(!input.isConnected)return;
+        const img=new Image();
+        img.alt='Prévia do ícone';img.referrerPolicy='no-referrer';
+        img.style.cssText='display:block;width:48px;height:48px;object-fit:contain;border-radius:10px';
+        const fail=()=>{
+          if(img.parentNode!==preview)return;
+          img.remove();message.textContent='Imagem indisponível. O app usará o ícone do tema.';
+        };
+        img.onload=()=>{
+          if(img.parentNode!==preview)return;
+          if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth>2048||img.naturalHeight>2048)return fail();
+          message.textContent='Prévia do servidor · '+img.naturalWidth+' × '+img.naturalHeight+' px';
+        };
+        img.onerror=fail;
+        preview.append(img);img.src=src;
+      },350);
+    }
+    input.addEventListener('input',update);update();
+  }
+
   function fieldHtml(c, f) {
     const v = fieldValue(c, f);
     const id = `f_${f.k}`;
+    if(f.k==='icon')return `<div class="fld wide">
+      <label for="f_icon">${esc(f.l)}</label>
+      <input type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="f_icon" data-k="icon" value="${esc(v??'')}" placeholder="https://exemplo.com/br.png" aria-describedby="lxIconHelp lxIconStatus">
+      <small id="lxIconHelp">Use um PNG público via HTTPS. Recomendado 128 × 128 px, máximo 2048 × 2048 px. A imagem será carregada pelo celular.</small>
+      <div style="display:flex;gap:10px;align-items:center"><span id="lxIconPreview"></span><small role="status" id="lxIconStatus"></small></div>
+    </div>`;
     let ft = f.t;
     if (ft === 'auto') {
       ft = typeof v === 'boolean' ? 'bool'
@@ -2465,6 +2513,7 @@
     $('#mCancel').addEventListener('click', closeEditor);
     $('#mSave').addEventListener('click', saveEditor);
     bindModePicker(mode);
+    bindIconPreview();
     $('#fMode').focus({ preventScroll: true });
 
     $$('#modal select[data-cat]').forEach((sel) => {
@@ -2700,6 +2749,14 @@
   }
 
   async function saveEditor() {
+    const iconField=$('#f_icon');
+    if(iconField){
+      iconField.value=iconField.value.trim();
+      if(iconField.value && !profilePng(iconField.value) && iconField.value!==String(iconField.defaultValue).trim()){
+        toast('Informe um link HTTPS direto para um PNG ou deixe o campo vazio.','err');
+        iconField.focus();return;
+      }
+    }
     if (!collectForm(editorDraft)) return;
     if (['DNSTT','SLIPSTREAM','VAYDNS','MASTERDNS','SOAR'].includes(String(editorDraft.mode || editorDraft.type || '').toUpperCase())) {
       const fingerprint = String(editorDraft.ssh_fingerprint || '').trim();

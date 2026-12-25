@@ -1,4 +1,18 @@
 {
+  "7.0.1": {
+    "arm64Compact": {
+      "sha256": "1de7c8adc9472e2fa1ad5014e850eff23063c5119d1a987ee8324d29202b4e17",
+      "label": "VPN 7.0.1 (Ícones, ARM64 compacto)",
+      "bytes": 56744596
+    }
+  },
+  "7.0.0": {
+    "arm64Compact": {
+      "sha256": "ff2ac8f042a9e59f398706c3456b8834a356c4bfa19b1c496234d19f08ca083e",
+      "label": "VPN 7.0.0 (Temas, ARM64 compacto)",
+      "bytes": 56744912
+    }
+  },
   "6.3.3": {
     "arm64Compact": {
       "sha256": "0a4204c555f6d4f1148edbb79764cf82e818330759251291e8f5adfacf8d9307",

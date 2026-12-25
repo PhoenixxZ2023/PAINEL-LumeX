@@ -33,7 +33,7 @@ const EXTRA_FIELDS = [
   { k: 'udp_servers', l: 'Endpoints / CDNs vinculados', t: 'cdn' },
   { k: 'dns', paths: ['dns', 'dns_server.dns1'], l: 'Servidores DNS', t: 'dns', h: '1.1.1.1\n8.8.8.8' },
   { k: 'udp_port', l: 'Porta UDPGW (BadVPN)', t: 'number', h: '7300' },
-  { k: 'icon', l: 'Ícone (URL opcional)', t: 'text', h: 'https://...' },
+  { k: 'icon', l: 'Bandeira ou ícone PNG (opcional)', t: 'text', h: 'https://exemplo.com/br.png' },
 ];
 
 const SSH_KEY = { k: 'ssh_fingerprint', l: 'Fingerprint SHA256 da chave do servidor SSH', t: 'text', h: 'SHA256:...' };
@@ -127,6 +127,7 @@ const MODES = {
         { k: 'public_key', l: 'Chave Pública DNSTT', t: 'text' },
       ]],
       ['Servidor SSH e Credenciais', [...SERVER_FIELDS, SSH_KEY, ...AUTH_FIELDS]],
+      ['Rede e aparência', EXTRA_FIELDS.filter(f=>f.k==='icon')],
     ],
   },
 };

@@ -50,6 +50,11 @@ async function port(){
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     const login=await context.request.post(origin+'/api/auth/login',{data:{username:'admin',password:'senha-fixture-apenas'}});
     assert.equal(login.status(),200);
+    await page.route('https://icons.example.test/**',route=>{
+      assert.equal(route.request().headers().referer,undefined);
+      if(route.request().url().includes('missing'))return route.fulfill({status:404,body:''});
+      return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAIAAAABaCAMAAABHRa6wAAABd1BMVEUWm1JCp0v/2zAanFGJukE8pUzx1zEYm1GAuEI3pE3k0zMXm1F3tUMyok3X0DUWm1Fus0UtoU7LzDdmsEYpoE+/yTlerkcln0+zxjpWrEginlCowzxPqkny0jTMt0OalFZncGk7UnofPoUVN4gfnVCdwD6toU8VN4lJqUrqzDd+gWAcnFCTvT/51zGUkFjZwD6zpUxQaaZfd65qgLRvhLZug7ZnfbJbc6xMZqUZO4v////Q1+eQoMdZcasvTZa+x95ofrMsS5Xh5fD9/v6FlsE0UplFYKFUbalrgbSMncW6xNz4+fvw8vdsgbQbPIwhQY9acqucqs38/P2dq80wTpZcdK21v9k2U5kePo1VbqnGzuKptdMqSZQqSZODlcB7jrwZOoscPYxpf7P09vk+Wp4aO4ttgrV/kb4WOIkgQY6Uo8nK0uQkRJE9WZ3x8/g5VpuPn8ZLZaRVbalQaqcnRpLs7/VBXZ/n6vMkRJD6+/yOkHMuTZYiQo+DSnevAAADFElEQVRo3u2a53faMBTFH8ree7PsJAhIgHQ3pLtJ06Yj3enee+/9x7d2gFqyZMvznfbw+8QBSfcijHX9JIAmTZr84yRIAlO+pZUQ0tqCpt/WTgza23DkOzpJnc4OBP2ubvKX7q645Xt6CUtvT6z6ff2Ep78vPvmBQSJicCAm/aFhImZ4KJavP0LkjEQ/CaNjxImx0Yj1x4kb41HKT0y66hMyORGZ/pSCvMFUNPLTM4r6hMxMR6Cf5FVS6UxW02d1LZtJp/gPk2HLz81z6jmNWtFynIf5uVD18+zohSK1UyywjfLhyS8sMiOXylRMucS0W1wIST/BfrOKTmXoFbZpKHHNjF0WlqgTS2zjEOJaLXY1yFBnMmzzoHHNErvU9G0OgsU1Jna5z7/wVwgQ12yxi1QU9Cmt8N18xjV77CrpSgb0Et/RT1wTxa6ykv6f+4G9q+e4JopdBUV9Sgv2zt7imjh2FZUNFEXdPcQ1cexKKetTmhINoBzXJLErt2Pnrt179u7bv+xuICceQimuSWOXVrWwcuDgIQcDmmQMhbgmjV0pWuU5fOSop9/AwCWuOcSuND1WtXN8dU1oIC0dxzGuJYmc+ipwYv3kqY3TFg9nzp6zG8g4jCSNa3zsYsmyCpvnL1xseLh0mTeQdRpKEtfyxBFNMNFXNuoWrm6pXYU1BHGNi112xOvAtes3ahZu3rK+r7uMZo9rxI1Z2QV/+07Nwt17lnddxwtpBkzuP9h28PBRgBnwdQ00ePxk28LTZ76vAa//Ap7nL0wHL1/5/xco3gekvH5jWnjr/z7gdid0Y/md6eC98drnndB5LXDng+lgnfpfC8BpNVRwsGU6+BhkNQR5HlAwQD99Nhx8CZIHIFgi2vxqOAiWiIJlwm/fq9Ufou7eSngBUvHPlV+BUzHgPxcA+pMR4D8bAvrTMeDXBwC9QgL4NSJAr5IBfp0Q0CulgF8rBmm1nMZULQf8/QJA3zEB/D0jQN81A/x9Q/ydU0DfOwb83XNAPz8A+CcoAP0MCeCfogH0c0SAf5IK0M+SNWnyP/AbD1lO6+iQaI0AAAAASUVORK5CYII=','base64')});
+    });
     await page.goto(origin);
     async function openConnections() {
       if (width<700) await page.locator('#menuToggle').click();
@@ -83,6 +88,15 @@ async function port(){
     await page.locator('#connActions summary').click();
     await page.locator('#add').click();
     await page.getByText('Cadastre uma nova conexão.').waitFor();
+    const icon=page.locator('#f_icon');
+    await icon.fill('https://icons.example.test/br.PNG?v=2');
+    await page.locator('#lxIconStatus').getByText(/128 × 90/).waitFor();
+    if(process.env.LUMEX_ICON_PREVIEW)await page.locator('#lxIconPreview').locator('..').locator('..').screenshot({path:process.env.LUMEX_ICON_PREVIEW});
+    await icon.fill('https://icons.example.test/missing.png');
+    await page.locator('#lxIconStatus').getByText(/indisponível/).waitFor();
+    await icon.fill('http://icons.example.test/unsafe.png');
+    assert.equal(await page.locator('#lxIconPreview img').count(),0);
+    await icon.fill('');
     for (const mode of require('../src/protocols602').modes) {
       await page.locator('#modeCurrent').click();
       await page.locator('#modeOptions [data-mode="'+mode+'"]').click({timeout:3000});
