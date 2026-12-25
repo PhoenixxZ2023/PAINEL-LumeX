@@ -1,4 +1,11 @@
 {
+  "7.1.0": {
+    "arm64Compact": {
+      "sha256": "3602e347ba04ec463db020c1a439689cc428866b50e380e9d52309efd54b1d8e",
+      "label": "VPN 7.1.0 (Validação de saída, ARM64 compacto)",
+      "bytes": 56747116
+    }
+  },
   "7.0.3": {
     "arm64Compact": {
       "sha256": "57d81815c261c7639e4108c833658ccf1e8526ae9fc84e09cbdbf4855d60788c",
