@@ -64,6 +64,15 @@ const { ensureReplyKey } = require('../src/reply_keys');
         await tab.click();
       };
       await openPerformance();
+      await page.waitForSelector('.vpn-settings button.primary');
+      for (const skin of ['carbono','essencial','orbita']) {
+        await page.selectOption('#panelAppearance',skin);
+        await delay(220);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        assert.ok(await page.locator('.vpn-settings select').evaluateAll(list=>list.length>0 && list.every(el=>el.offsetHeight>=44)));
+        assert.equal(await page.locator('.vpn-settings fieldset > section').count(),2);
+        if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/performance-'+skin+'-'+width+'.png',fullPage:true});
+      }
       await page.locator('select[name=engine]').selectOption('gvisor');
       assert.equal(await page.locator('[data-gvisor-notice]').isVisible(),true);
       await page.locator('[name=games]').fill('com.example.game');

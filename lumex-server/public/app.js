@@ -571,11 +571,11 @@
     editor.textContent = 'Carregando opções…';
     const state = await api('/api/vpn-performance');
     if (token !== buildWatchToken || current !== 'performance') return;
-    editor.innerHTML = `<section class="card recovery-card">
+    editor.innerHTML = `<section class="card recovery-card vpn-settings">
       <h2>Preferências de desempenho</h2>
       <p>Os usuários podem mudar esses padrões em Motor VPN. As alterações valem após atualizar a lista de servidores e reconectar.</p>
       <form><fieldset>
-        <label>Motor SSH • Android 6.1.2+
+        <section><label>Motor SSH • Android 6.1.2+
           <select name="engine">
             <option value="btun">BTUN • padrão</option>
             <option value="hev">HEV</option>
@@ -596,7 +596,8 @@
           </select>
         </label>
         <p>DoH e DoT encaminham as consultas DNS da porta 53 ao provedor escolhido. Se ele falhar, a consulta falha sem retornar ao DNS comum. O DNS manual ou da rede no celular prevalece sobre o padrão do painel.</p>
-        <button type="submit" class="primary">Salvar alterações</button>
+        </section>
+        <button type="submit" class="btn primary">Salvar alterações</button>
       </fieldset><p role="status" aria-live="polite"></p></form></section>`;
     const form = $('form', editor), fields = form.elements;
     fields.gamer.checked = state.gamer;
@@ -653,19 +654,20 @@
     const state = await api('/api/vpn-recovery');
     const active = () => token === buildWatchToken && current === 'recovery';
     if (!active()) return;
-    editor.innerHTML = `<section class="card recovery-card">
+    editor.innerHTML = `<section class="card recovery-card vpn-settings">
       <h2>Recuperação automática</h2>
       <p>O aplicativo continua tentando recuperar quedas do motor. Desconectar cancela a recuperação.</p>
       <form><fieldset>
-        <label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
+        <section><h3>Troca de rede e desbloqueio</h3><label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
         <label><input type="checkbox" name="wake"> Verificar a rede ao desbloquear a tela</label>
-        <h3>Diagnóstico SSH</h3>
+        </section><section><h3>Diagnóstico SSH</h3>
         <label><input type="checkbox" name="probe"> Testar a saída TCP pelo túnel</label>
         <p>O servidor abre conexões TCP na porta 443 de 1.1.1.1 e, se necessário, 8.8.8.8. Esses destinos veem o IP de saída da VPS. Nenhuma credencial é enviada.</p>
-        <label>Intervalo <select name="interval"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select></label>
-        <label>Falhas consecutivas <select name="failures"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <div class="vpn-limits"><label>Intervalo <select name="interval"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select></label>
+        <label>Falhas consecutivas <select name="failures"><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
         <p>O teste só inicia a recuperação após uma resposta anterior e sem novos dados recebidos. Não mede a velocidade.</p>
-        <button type="submit" class="primary">Salvar alterações</button>
+        </section>
+        <button type="submit" class="btn primary">Salvar alterações</button>
       </fieldset><p role="status" aria-live="polite"></p></form></section>`;
     const form = $('form', editor), fields = form.elements;
     for (const k of ['handover','wake','probe']) fields[k].checked = state[k];

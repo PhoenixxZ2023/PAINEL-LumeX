@@ -64,6 +64,15 @@ const { ensureReplyKey } = require('../src/reply_keys');
         await tab.click();
       };
       await openRecovery();
+      await page.waitForSelector('.vpn-settings button.primary');
+      for (const skin of ['carbono','essencial','orbita']) {
+        await page.selectOption('#panelAppearance',skin);
+        await delay(220);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        assert.ok(await page.locator('.vpn-settings select').evaluateAll(list=>list.length>0 && list.every(el=>el.offsetHeight>=44)));
+        assert.equal(await page.locator('.vpn-settings fieldset > section').count(),2);
+        if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/recovery-'+skin+'-'+width+'.png',fullPage:true});
+      }
       const probe = page.locator('input[name=probe]');
       const next = !await probe.isChecked();
       await probe.setChecked(next);
