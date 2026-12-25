@@ -280,21 +280,33 @@
   }
 
   async function loadVps(token){
+    $('#count').textContent = '';
     const [state,connections]=await Promise.all([api('/api/vps'),api('/api/configs')]);
     if(token!==buildWatchToken||current!=='vps')return;
     const entries=state.data;
     const modesFor=r=>Array.from(new Set(connections.data.filter(p=>String(p.server?.host||p.lx_host||p.server_host||p.host||'').toLowerCase()===r.host.toLowerCase()).map(p=>p.mode||p.type))).join(' · ');
     const input=(key,label,value='',type='text',extra='')=>`<label>${label}<input required name="${key}" type="${type}" value="${esc(String(value))}" ${extra}></label>`;
     editor.innerHTML=`<section class="card recovery-card vps610">
-      <h2>Servidores VPS <small>· ${entries.length}</small></h2>
+      <aside class="vps-directory">
+        <header><h2>Servidores SSH</h2><span>${entries.filter(r=>r.active).length} de ${entries.length} no app</span></header>
+        <div class="vlist"></div>
+        ${entries.length ? '' : `<div class="vps-empty">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M5 6.5h3m-3 11h3"/></svg>
+          <strong>Nenhum servidor cadastrado</strong><p>Use o formulário para adicionar uma VPS. Seus perfis de conexão continuam disponíveis.</p></div>`}
+        <details><summary>Como funcionam os grupos?</summary>
       <p>Cadastro opcional para SSH direto. As conexões tradicionais continuam independentes. Reúna até seis VPS ativas por grupo, com o mesmo login SSH. A prioridade 1 é a mais alta.</p>
       <p>O aplicativo mede a disponibilidade TCP na rede do usuário. Abra o perfil no LumeX 6.1 e toque em <strong>Testar VPS e escolher modo</strong>.</p>
+        </details>
       <details><summary>Transferência de perfis e diagnóstico da VPS</summary>
       <p>Confira o endereço e a impressão digital antes de confirmar. A importação acrescenta VPS ao cadastro.</p>
       <button class="btn" id="saveVps">Exportar JSON</button>
       <label>Importar VPS ou abrir relatório do roteador<input type="file" id="loadVps" accept=".json"></label>
       <pre id="routerReport" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-      <div class="vlist"></div>
+        <details><summary>Backup do cadastro</summary>
+      <p>Cada alteração guarda a versão anterior das VPS. Restaurar substitui apenas esta lista. Uma nova restauração desfaz a última troca.</p>
+      <button class="btn" id="vrestore">Restaurar versão anterior</button>
+        </details>
+      </aside>
       <form autocomplete="off">
         <h3 id="vtitle">Nova VPS</h3>
         <div class="vfields">
@@ -310,9 +322,6 @@
         <button class="btn primary" type="submit">Salvar VPS</button>
         <button type="reset" class="btn">Limpar</button>
       </form>
-      <hr><h3>Backup do cadastro</h3>
-      <p>Cada alteração guarda a versão anterior das VPS. Restaurar substitui apenas esta lista. Uma nova restauração desfaz a última troca.</p>
-      <button class="btn" id="vrestore">Restaurar versão anterior</button>
       <dialog id="vconfirm"><form autocomplete="off"><h3></h3>
         <label>Senha do administrador<input name="current" type="password" autocomplete="current-password" required></label>
         <p role="alert"></p><button type="submit" class="btn primary">Confirmar</button>
@@ -658,7 +667,7 @@
       <h2>Recuperação automática</h2>
       <p>O aplicativo continua tentando recuperar quedas do motor. Desconectar cancela a recuperação.</p>
       <form><fieldset>
-        <section><h3>Troca de rede e desbloqueio</h3><label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
+        <section class="vpn-events"><h3>Quando reconectar</h3><label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
         <label><input type="checkbox" name="wake"> Verificar a rede ao desbloquear a tela</label>
         </section><section><h3>Diagnóstico SSH</h3>
         <label><input type="checkbox" name="probe"> Testar a saída TCP pelo túnel</label>
@@ -775,6 +784,7 @@
               <button type="button" class="btn cu-done">OK</button>
             </div>
           </fieldset>
+        </section>
           <section class="cu-apply" aria-labelledby="checkuserApplyTitle">
             <div class="cu-section-head"><h3 id="checkuserApplyTitle">Aplicar tema</h3></div>
             <figure class="cu-figure">
@@ -786,7 +796,6 @@
               <span class="muted checkuser-status" role="status"></span>
             </div>
           </section>
-        </section>
         <details class="cu-help muted">
           <summary>Compatibilidade e funcionamento</summary>
           <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. Na 6.3.0 também aceita BHTTP v2, SSH proxy, SSL, SSH XHTTP e túneis DNS que autenticam por SSH. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>

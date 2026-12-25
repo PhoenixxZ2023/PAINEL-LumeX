@@ -2037,3 +2037,73 @@ body {background:var(--bg)}
   .vpn-settings input[type=checkbox] {appearance:auto}
   .vpn-settings input[type=checkbox]::before {display:none}
 }
+
+/* Cadastro e gestão de servidores */
+.vps610,.checkuser-card {
+  max-width:none; padding:0; background:transparent; box-shadow:none; border:0;
+}
+.vps610 {display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.vps-directory,.vps610>form,.checkuser-form,.checkuser-form .cu-apply {
+  min-width:0; background:var(--panel); border:1px solid var(--line-soft);
+  padding:clamp(16px,2vw,26px);border-radius:16px;
+}
+.vps610 h2,.vps610 h3 {font-size:19px;margin:0 0 20px}
+.vps-directory header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.vps-directory h2 {margin:0}
+.vps-directory header span {border-radius:20px;padding:6px 11px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600}
+.vps610 p {font-size:13px;opacity:1;color:var(--muted);line-height:1.55}
+.vps610 .vlist {grid-template-columns:minmax(0,1fr);max-height:460px;overflow:auto}
+.vps610 article,.vps610 dialog {background:var(--bg-elevated);color:var(--text);border-color:var(--line)}
+.vps610 article div {margin:12px 0 0}
+.vps610 details {padding:16px 0;border-top:1px solid var(--line-soft)}
+.vps610 summary,.checkuser-form summary {cursor:pointer;font-size:14px;font-weight:600}
+.vps610 summary::marker,.checkuser-form summary::marker {color:var(--accent)}
+.vps610 details:last-child {padding-bottom:0}
+.vps-empty {display:grid;justify-items:center;gap:12px;text-align:center;padding:32px 16px;background:var(--bg-elevated);border-radius:12px;margin-bottom:20px}
+.vps-empty svg {color:var(--accent)}
+.vps-empty p {margin:0;max-width:34ch}
+.vps610 label {min-width:0;font-size:13px;font-weight:600;margin:0}
+.vps610 .vfields {gap:18px;margin-bottom:18px}
+.vps610 input:not([type=checkbox]),.checkuser-card :is(.cu-help,.cu-field) input:not([type=color],[type=range],[type=checkbox]) {
+  background:var(--bg-elevated);color:var(--text);border:1px solid var(--line);border-radius:10px;
+  font:400 14px var(--font);padding:10px 12px;min-height:44px;max-width:100%;margin-top:7px;
+}
+.vps610 input:focus-visible,.checkuser-card input:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.vps610 label:has([type=checkbox]) {display:flex;justify-content:space-between;margin-top:20px;cursor:pointer;font-size:14px}
+.vps610 input[type=checkbox] {appearance:none;order:1;width:42px;height:24px;margin:0;cursor:pointer;border-radius:20px;background:var(--strong-line);padding:3px;border:0}
+.vps610 input[type=checkbox]::before {content:"";display:block;width:18px;height:18px;border-radius:50%;background:white}
+.vps610 input[type=checkbox]:checked {background:var(--accent)}
+.vps610 input[type=checkbox]:checked::before {transform:translateX(18px);background:var(--active-text)}
+.vps610>form p {margin:14px 0 22px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.vps610 .btn {min-height:42px;margin:4px 4px 4px 0}
+.vps610 [role=alert] {color:var(--red)}
+.vps-directory details label {margin-top:12px}
+.checkuser-card>h2,.checkuser-card>p {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.checkuser-form {margin:0;align-items:start;grid-template-columns:minmax(0,1fr)}
+.checkuser-form .cu-apply {background:var(--bg-elevated);padding:16px}
+.checkuser-form .checkuser-actions button {width:100%;min-height:44px}
+.checkuser-form .cu-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+.checkuser-form .cu-tile {min-height:62px}
+.checkuser-form .cu-tile-check {right:8px;top:6px}
+.checkuser-form .cu-switch input:checked+.cu-switch-track {background:var(--accent-soft);border-color:var(--accent)}
+.checkuser-form .cu-switch input:checked+.cu-switch-track::after {background:var(--accent)}
+.checkuser-form .checkuser-control {font-size:16px}
+.checkuser-form .cu-help:first-child {order:2}
+.checkuser-form .cu-help:last-child {order:3}
+.checkuser-form .cu-lxproto,.checkuser-form .cu-appearance {min-width:0}
+.vpn-events label+label {border-top:1px solid var(--line-soft);padding-top:14px}
+@media(min-width:1180px) {
+  .vps610 {grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+  .vps610 .vfields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .checkuser-form {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:28px}
+  .checkuser-form>* {grid-column:1}
+  .checkuser-form .cu-apply {grid-column:2;grid-row:1/6;position:sticky;top:120px}
+}
+@media(max-width:1179px) {
+  .vps610>form {grid-row:1}
+  .vps610:has(.vlist article)>form {grid-row:auto}
+}
+@media(max-width:420px) {
+  .checkuser-form .cu-apply {padding:8px}
+  .checkuser-form .cu-choices {grid-template-columns:minmax(0,1fr)}
+}

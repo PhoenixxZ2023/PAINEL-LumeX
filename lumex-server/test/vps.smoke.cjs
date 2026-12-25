@@ -59,11 +59,18 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await page.goto(origin);
       const openPerformance = async () => {
         if (mobile) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-        const tab = page.getByRole('button', { name: 'Servidores VPS', exact: true });
+        const tab = page.locator('#tabs').getByRole('button', { name: 'Servidores VPS', exact: true });
         if (!await tab.isVisible()) await page.locator('summary').getByText('Conexões', { exact: true }).click();
         await tab.click();
       };
       await openPerformance();
+      await page.waitForSelector('.vps610 > form');
+      for(const skin of ['carbono','orbita','essencial']){
+        await page.selectOption('#panelAppearance',skin);
+        await delay(200);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/vps-'+skin+'-'+width+'.png',fullPage:true});
+      }
       const form=page.locator('.vps610 > form');
       await form.locator('[name=name]').fill('SP '+width);
       await form.locator('[name=host]').fill('sp'+width+'.test');
@@ -97,6 +104,7 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await page.locator('#routerReport').getByText(/test.example/).waitFor();
       await upload(json);await page.locator('#vconfirm').waitFor();
       await page.locator('#vconfirm [type=button]').click();
+      await page.getByText('Backup do cadastro',{exact:true}).click();
       await page.locator('#vrestore').click();
       await confirm('senha-isolada-local');
       await page.locator('.vlist article').first().waitFor({state:'detached'});

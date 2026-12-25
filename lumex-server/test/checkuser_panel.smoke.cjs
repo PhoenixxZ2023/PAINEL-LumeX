@@ -64,6 +64,13 @@ const { ensureReplyKey } = require('../src/reply_keys');
         await tab.click();
       };
       await openCheckUser();
+      await page.waitForSelector('.cu-apply');
+      for(const skin of ['carbono','orbita','essencial']){
+        await page.selectOption('#panelAppearance',skin);
+        await delay(200);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/checkuser_panel-'+skin+'-'+width+'.png',fullPage:true});
+      }
       const control = page.getByRole('switch', { name: 'Permitir CheckUser no aplicativo' });
       const save = page.locator('.checkuser-form').getByRole('button', { name: 'Aplicar tema', exact: true });
       await control.waitFor();
@@ -80,7 +87,7 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await control.press('Space');
       assert.equal(await control.isChecked(), true);
       const on = await thumb();
-      assert.equal(on.color, 'rgb(96, 213, 181)');
+      assert.equal(on.color, await page.locator('.eyebrow').evaluate(el => getComputedStyle(el).color));
       assert.ok(on.position > off.position);
       await page.locator('.checkuser-control > span').first().click();
       assert.equal(await control.isChecked(), false);
