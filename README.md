@@ -83,7 +83,7 @@ Painel LumeX/
 
 ## Aparência do Painel Web
 
-No menu lateral, **Tema do painel** oferece **Sistema** (padrão), **Claro** e **Escuro**. No modo Sistema, o painel acompanha as mudanças de aparência do dispositivo sem recarregar. A preferência fica no navegador e não altera os temas do APK.
+No cabeçalho, use **Tema do painel** para escolher **Carbono Premium** (padrão), **Órbita Pro** ou **Essencial Pro**. A escolha fica salva no navegador, vale para o login e sincroniza entre abas da mesma origem. Os temas do APK permanecem independentes.
 
 ---
 

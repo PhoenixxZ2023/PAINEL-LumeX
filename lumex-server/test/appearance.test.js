@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname, '../public/appearance.js'), 
 
 function start({ saved, dark = false, blocked = false, login = false } = {}) {
   const select = new EventTarget();
-  const media = Object.assign(new EventTarget(), { matches: dark });
+  const media = Object.assign(new EventTarget(), { matches: !dark });
   const window = Object.assign(new EventTarget(), { matchMedia: () => media });
   const document = Object.assign(new EventTarget(), {
     documentElement: { dataset: {} },
@@ -29,14 +29,10 @@ function start({ saved, dark = false, blocked = false, login = false } = {}) {
   const firstPaint = theme();
   document.dispatchEvent(new Event('DOMContentLoaded'));
   return {
-    theme, select, firstPaint, saved: () => saved,
+    theme, select, firstPaint, skin: () => document.documentElement.dataset.panelSkin, saved: () => saved,
     choose(value) {
       select.value = value;
       select.dispatchEvent(new Event('change'));
-    },
-    changeSystem(matches) {
-      media.matches = matches;
-      media.dispatchEvent(new Event('change'));
     },
     changeOtherTab(value, key = 'lumex.panel.appearance') {
       saved = value;
@@ -45,36 +41,34 @@ function start({ saved, dark = false, blocked = false, login = false } = {}) {
   };
 }
 
-test('Sistema é o padrão e acompanha mudanças sem recarregar', () => {
-  const panel = start({ saved: 'invalid', dark: true });
-  assert.equal(panel.firstPaint, 'dark');
-  assert.equal(panel.select.value, 'system');
-  panel.changeSystem(false);
-  assert.equal(panel.theme(), 'light');
+test('Carbono por padrão e preferências anteriores', () => {
+  for (const saved of [undefined, 'invalid', 'dark']) assert.equal(start({ saved }).skin(), 'carbono');
+  assert.equal(start({ saved: 'light' }).skin(), 'essencial');
+  assert.equal(start({ saved: 'system', dark: true }).skin(), 'carbono');
+  assert.equal(start({ saved: 'system' }).skin(), 'essencial');
 });
 
-test('Claro e Escuro prevalecem sobre o sistema e a preferência é persistida', () => {
-  const panel = start({ saved: 'light', dark: true });
-  assert.equal(panel.firstPaint, 'light');
-  panel.choose('dark');
-  assert.equal(panel.saved(), 'dark');
-  panel.changeSystem(false);
-  assert.equal(panel.theme(), 'dark');
-  panel.choose('system');
-  assert.equal(panel.saved(), 'system');
-  assert.equal(panel.theme(), 'light');
-  panel.changeOtherTab('dark', 'unrelated-setting');
-  assert.equal(panel.theme(), 'light');
-  panel.changeOtherTab('dark');
-  assert.equal(panel.select.value, 'dark');
-  assert.equal(panel.theme(), 'dark');
+test('Três temas persistem e sincronizam entre abas', () => {
+  const panel = start();
+  for (const skin of ['orbita', 'essencial', 'carbono']) {
+    panel.choose(skin);
+    assert.equal(panel.saved(), skin);
+    assert.equal(panel.skin(), skin);
+    assert.equal(panel.theme(), skin === 'essencial' ? 'light' : 'dark');
+  }
+  panel.changeOtherTab('orbita', 'unrelated');
+  assert.equal(panel.skin(), 'carbono');
+  panel.changeOtherTab('orbita');
+  assert.equal(panel.select.value, 'orbita');
+  assert.equal(panel.skin(), 'orbita');
 });
 
-test('Login usa a mesma aparência e o seletor funciona sem armazenamento', () => {
-  assert.equal(start({ saved: 'dark', login: true }).firstPaint, 'dark');
+test('Login herda o tema e o seletor funciona sem armazenamento', () => {
+  assert.equal(start({ saved: 'essencial', login: true }).firstPaint, 'light');
+  assert.equal(start({ saved: 'orbita', login: true }).skin(), 'orbita');
   const panel = start({ blocked: true });
-  panel.choose('dark');
-  assert.equal(panel.theme(), 'dark');
+  panel.choose('essencial');
+  assert.equal(panel.theme(), 'light');
 });
 
 test('Somente o script estático de aparência passa sem autenticação', () => {

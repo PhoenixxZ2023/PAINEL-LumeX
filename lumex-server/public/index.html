@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
-  <script src="/appearance.js?v=1"></script>
-  <link rel="stylesheet" href="/style.css?v=vpn-protocols-602">
+  <script src="/appearance.js?v=webskins1"></script>
+  <link rel="stylesheet" href="/style.css?v=webskins1">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
@@ -16,12 +16,12 @@
       <div class="brand">
         <img src="/lumex-sidebar-lx.svg" width="42" height="42" alt="">
         <div class="brand-text">
-          <strong>Painel LumeX</strong>
+          <strong>LumeX</strong><small>Painel web</small>
         </div>
       </div>
 
       <nav id="tabs" aria-label="Seções do painel">
-<button class="tab active" data-file="home" type="button">Visão geral</button>
+<button class="tab active" data-file="home" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-8 9 8v11h-6v-8H9v8H3Z"/></svg>Visão geral</button>
 <details class="nav-group"><summary>Conexões</summary>
 <button class="tab" type="button" data-file="configs">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="8"/></svg>
@@ -77,14 +77,6 @@
         </button>
 <button class="side-action" type="button" id="logout">Sair do painel</button>
 </details>
-        <label class="panel-appearance" for="panelAppearance">
-          <span>Tema do painel</span>
-          <select id="panelAppearance">
-            <option value="system">Sistema</option>
-            <option value="light">Claro</option>
-            <option value="dark">Escuro</option>
-          </select>
-        </label>
       </nav>
 
       <div class="side-foot">
@@ -99,7 +91,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path class="menu-bars" d="M4 6h16M4 12h16M4 18h16"/><path class="menu-close" d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
         <div class="page-heading">
-          <span class="eyebrow">PAINEL DE CONTROLE</span>
+          <span class="eyebrow">PAINEL LUMEX</span>
           <h1 id="pageTitle">Visão geral</h1>
           <p id="pageSub">Resumo do painel.</p>
         </div>
@@ -107,6 +99,14 @@
           <span class="dot"></span>
           <span>Verificando…</span>
         </div>
+        <label class="panel-appearance" for="panelAppearance">
+          <span>Tema do painel</span>
+          <select id="panelAppearance" aria-label="Tema do painel">
+            <option value="carbono">Carbono Premium</option>
+            <option value="orbita">Órbita Pro</option>
+            <option value="essencial">Essencial Pro</option>
+          </select>
+        </label>
       </header>
 
       <main class="content">
@@ -241,7 +241,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=profile-png-701"></script>
+  <script src="/app.js?v=webskins1"></script>
 </body>
 </html>
 

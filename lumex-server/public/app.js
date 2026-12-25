@@ -238,10 +238,35 @@
     const job = build.value?.job;
     const states = { running: 'Em andamento', done: 'Concluído', failed: 'Falhou' };
     const status = build.status === 'rejected' ? 'Indisponível' : job ? states[job.status] || 'Em preparação' : 'Nenhum build registrado';
-    const cards = [['configs', 'Conexões', count(configs)], ['categories', 'Categorias', count(categories)], ['build', 'Último build APK', status]];
-    editor.innerHTML = '<div class="overview-grid">' + cards.map(([file, title, value]) =>
-      `<button type="button" class="card overview-link" data-section="${file}"><span>${title}</span><strong>${value}</strong></button>`
-    ).join('') + '</div>';
+    const profiles = Array.isArray(configs.value?.data) ? configs.value.data : [];
+    const distribution = new Map();
+    for (const profile of profiles) {
+      const name = modeLabel(connMode(profile));
+      distribution.set(name, (distribution.get(name) || 0) + 1);
+    }
+    const bars = [...distribution].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const cards = [['configs', 'Perfis de conexão', count(configs)], ['categories', 'Categorias', count(categories)], ['build', 'Última compilação', status]];
+    const shortcuts = [['configs','Gerenciar conexões'],['vps','Servidores VPS'],['checkuser','Configurar CheckUser'],['build','Gerar APK']];
+    const icon = file => document.querySelector('#tabs [data-file="' + file + '"] svg')?.outerHTML || '';
+    editor.innerHTML = `
+      <div class="overview-grid">${cards.map(([file, title, value]) =>
+        `<button type="button" class="card overview-link" data-section="${file}">${icon(file)}<span>${title}</span><strong>${value}</strong></button>`
+      ).join('')}</div>
+      <div class="web-summary">
+        <section class="card"><h2>Perfis por protocolo</h2>
+          ${bars.length ? bars.map(([name, n]) =>
+            `<div class="web-bar"><span>${esc(name)}</span><b>${n}</b><progress aria-label="${esc(name)}" max="${profiles.length}" value="${n}"></progress></div>`
+          ).join('') : `<p>${configs.status === 'rejected' ? 'Não foi possível carregar os perfis.' : 'Cadastre uma conexão para ver os protocolos.'}</p>`}
+        </section>
+        <section class="card"><h2>Ações rápidas</h2>
+          ${shortcuts.map(([file, label]) => `<button type="button" data-section="${file}">${icon(file)}${label}<span aria-hidden="true">›</span></button>`).join('')}
+        </section>
+      </div>
+      ${profiles.length ? `<section class="card web-profiles">
+        <div><h2>Conexões cadastradas</h2><button class="btn ghost" type="button" data-section="configs">Ver todas</button></div>
+        <table><thead><tr><th>Nome</th><th>Protocolo</th><th>Status</th></tr></thead>
+        <tbody>${profiles.slice(0,5).map(row => `<tr><td>${esc(row.name || 'Sem nome')}</td><td>${esc(modeLabel(connMode(row)))}</td><td><span class="${connActive(row)?'web-on':'web-off'}">${connActive(row)?'Ativa':'Inativa'}</span></td></tr>`).join('')}</tbody></table>
+      </section>` : ''}`;
     editor.querySelectorAll('[data-section]').forEach(button =>
       button.addEventListener('click', () => selectTab(button.dataset.section))
     );
@@ -3025,6 +3050,9 @@
     window.addEventListener('resize', resizeDialogs);
     window.visualViewport?.addEventListener('resize', resizeDialogs);
     window.visualViewport?.addEventListener('scroll', resizeDialogs);
+    if (window.matchMedia('(min-width: 1200px)').matches) {
+      $$('#tabs .nav-group').forEach(group => { group.open = true; });
+    }
     $$('#tabs .tab').forEach((t) =>
       t.addEventListener('click', () => {
         selectTab(t.dataset.file);

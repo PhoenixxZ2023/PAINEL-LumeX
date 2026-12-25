@@ -1,46 +1,35 @@
 (() => {
   const key = 'lumex.panel.appearance';
-  const choices = ['system', 'light', 'dark'];
-  const system = window.matchMedia('(prefers-color-scheme: dark)');
-  let preference = 'system';
-
+  const choices = ['carbono', 'orbita', 'essencial'];
   function readPreference() {
     try {
-      const stored = localStorage.getItem(key);
-      return choices.includes(stored) ? stored : 'system';
-    } catch {
-      return 'system';
-    }
+      const saved = localStorage.getItem(key);
+      if (choices.includes(saved)) return saved;
+      if (saved === 'light' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches)) return 'essencial';
+    } catch { /* Armazenamento indisponível. */ }
+    return 'carbono';
   }
-
-  function applyTheme() {
-    document.documentElement.dataset.panelTheme = preference === 'system'
-      ? (system.matches ? 'dark' : 'light')
-      : preference;
+  function apply(value) {
+    const root = document.documentElement;
+    root.dataset.panelSkin = value;
+    root.dataset.panelTheme = value === 'essencial' ? 'light' : 'dark';
   }
-
-  preference = readPreference();
-  applyTheme();
-  system.addEventListener('change', applyTheme);
+  apply(readPreference());
   document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('panelAppearance');
-    if (!select) return;
-    select.value = preference;
-    select.addEventListener('change', () => {
-      if (!choices.includes(select.value)) return;
-      preference = select.value;
-      applyTheme();
-      try {
-        localStorage.setItem(key, preference);
-      } catch {
-        // A escolha ainda vale nesta página se o navegador bloquear o armazenamento.
-      }
-    });
-    window.addEventListener('storage', (event) => {
+    if (select) {
+      select.value = document.documentElement.dataset.panelSkin;
+      select.addEventListener('change', () => {
+        if (!choices.includes(select.value)) return;
+        apply(select.value);
+        try { localStorage.setItem(key, select.value); } catch { /* Só nesta página. */ }
+      });
+    }
+    window.addEventListener('storage', event => {
       if (event.key !== key && event.key !== null) return;
-      preference = readPreference();
-      select.value = preference;
-      applyTheme();
+      const value = readPreference();
+      apply(value);
+      if (select) select.value = value;
     });
   });
 })();
