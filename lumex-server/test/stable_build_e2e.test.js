@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 6.3.1 Motor VPN ARM64 compacta', env: 'LUMEX_TEST_APK_631_COMPACT', name: 'LumeX-VPN-6.3.1-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 6\.3\.1/, version: '6.3.1', versionCode: 631, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 6.3.0 Protocolos ARM64 compacta', env: 'LUMEX_TEST_APK_630_COMPACT', name: 'LumeX-VPN-6.3.0-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 6\.3\.0/, version: '6.3.0', versionCode: 630, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
   },

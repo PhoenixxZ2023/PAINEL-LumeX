@@ -1,4 +1,11 @@
 {
+  "6.3.1": {
+    "arm64Compact": {
+      "sha256": "eed20e5b134cec1ba0437b9be832a62a55309d8b6ea0cf3ddd9191e24a3bfdd1",
+      "label": "VPN 6.3.1 (Motor VPN, ARM64 compacto)",
+      "bytes": 56784528
+    }
+  },
   "6.3.0": {
     "arm64Compact": {
       "sha256": "99a3768dbc77dff2c48bf116c6b8bda06cbe2ddb9cfd0411a9c0c6eca7618970",
