@@ -1,4 +1,11 @@
 {
+  "6.3.2": {
+    "arm64Compact": {
+      "sha256": "d0f73418eeee606f2b94e13d322aca0b1c58b9b5248e4d3860b24415acbb4789",
+      "label": "VPN 6.3.2 (Menu, ARM64 compacto)",
+      "bytes": 56784536
+    }
+  },
   "6.3.1": {
     "arm64Compact": {
       "sha256": "eed20e5b134cec1ba0437b9be832a62a55309d8b6ea0cf3ddd9191e24a3bfdd1",
