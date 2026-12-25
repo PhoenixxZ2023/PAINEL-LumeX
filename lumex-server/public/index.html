@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
   <title>LumeX · Painel Administrativo</title>
-  <script src="/appearance.js?v=webskins3"></script>
-  <link rel="stylesheet" href="/style.css?v=webskins3">
+  <script src="/appearance.js?v=webskins4"></script>
+  <link rel="stylesheet" href="/style.css?v=webskins4">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
@@ -99,6 +99,10 @@
           <span class="dot"></span>
           <span>Verificando…</span>
         </div>
+        <button type="button" id="skinButton" hidden aria-haspopup="dialog" aria-controls="skinPicker">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 3-2 4-5 4h-2a2 2 0 0 0-2 2c0 1 2 4-1 4Z"/><circle cx="7" cy="11" r=".8"/><circle cx="11" cy="7" r=".8"/><circle cx="16" cy="9" r=".8"/></svg>
+          <span></span>
+        </button>
         <label class="panel-appearance" for="panelAppearance">
           <span>Tema do painel</span>
           <select id="panelAppearance" aria-label="Tema do painel">
@@ -240,8 +244,28 @@
   <dialog id="connectionPreview" class="category-dialog" aria-labelledby="connectionPreviewTitle"></dialog>
   <div class="toast" id="toast"></div>
 
+  <dialog id="skinPicker" aria-labelledby="skinTitle">
+    <div class="skin-top"><h2 id="skinTitle">Tema do painel</h2>
+      <button type="button" aria-label="Fechar" id="skinClose">×</button>
+    </div>
+    <button type="button" data-skin="carbono">
+      <span class="skin-mini" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Carbono Premium<small>Grafite e laranja</small></span>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="currentColor"/><path d="m6.5 11 3 3 6-6" stroke="var(--active-text)" stroke-width="2" fill="none"/></svg>
+    </button>
+    <button type="button" data-skin="orbita">
+      <span class="skin-mini" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Órbita Pro<small>Azul-petróleo e menta</small></span>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="currentColor"/><path d="m6.5 11 3 3 6-6" stroke="var(--active-text)" stroke-width="2" fill="none"/></svg>
+    </button>
+    <button type="button" data-skin="essencial">
+      <span class="skin-mini" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Essencial Pro<small>Branco e azul</small></span>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="currentColor"/><path d="m6.5 11 3 3 6-6" stroke="var(--active-text)" stroke-width="2" fill="none"/></svg>
+    </button>
+  </dialog>
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=webskins3"></script>
+  <script src="/app.js?v=webskins4"></script>
 </body>
 </html>
 

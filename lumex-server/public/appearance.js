@@ -33,3 +33,40 @@
     });
   });
 })();
+
+// O seletor nativo continua disponível em navegadores sem diálogo modal.
+document.addEventListener('DOMContentLoaded', () => {
+  const picker = document.getElementById('skinPicker');
+  if (!picker || typeof picker.showModal !== 'function') return;
+  const trigger = document.getElementById('skinButton');
+  const select = document.getElementById('panelAppearance');
+  const buttons = picker.querySelectorAll('[data-skin]');
+  function sync() {
+    const name = select.selectedOptions[0].textContent;
+    trigger.querySelector('span').textContent = name;
+    trigger.setAttribute('aria-label', 'Tema do painel, atual ' + name);
+    trigger.title = name;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.skin === select.value));
+  }
+  sync();
+  select.parentElement.hidden = true;
+  trigger.hidden = false;
+  select.addEventListener('change', sync);
+  window.addEventListener('storage', sync);
+  trigger.addEventListener('click', () => {
+    picker.showModal();
+    picker.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  });
+  picker.addEventListener('keydown', event => event.stopPropagation());
+  picker.addEventListener('click', event => {
+    const choice = event.target.closest('[data-skin]');
+    if (choice) {
+      select.value = choice.dataset.skin;
+      select.dispatchEvent(new Event('change'));
+    } else if (event.target === picker) {
+      const r = picker.getBoundingClientRect();
+      if (event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) return;
+    } else if (event.target.id !== 'skinClose') return;
+    picker.close();
+  });
+});

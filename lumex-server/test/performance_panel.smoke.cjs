@@ -66,7 +66,8 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openPerformance();
       await page.waitForSelector('.vpn-settings button.primary');
       for (const skin of ['carbono','essencial','orbita']) {
-        await page.selectOption('#panelAppearance',skin);
+        await page.locator('#skinButton').click();
+        await page.locator('[data-skin='+skin+']').click();
         await delay(220);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.ok(await page.locator('.vpn-settings select').evaluateAll(list=>list.length>0 && list.every(el=>el.offsetHeight>=44)));

@@ -66,7 +66,8 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openPerformance();
       await page.waitForSelector('.vps610 > form');
       for(const skin of ['carbono','orbita','essencial']){
-        await page.selectOption('#panelAppearance',skin);
+        await page.locator('#skinButton').click();
+        await page.locator('[data-skin='+skin+']').click();
         await delay(200);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/vps-'+skin+'-'+width+'.png',fullPage:true});

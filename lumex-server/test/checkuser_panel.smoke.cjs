@@ -66,7 +66,9 @@ const { ensureReplyKey } = require('../src/reply_keys');
       await openCheckUser();
       await page.waitForSelector('.cu-apply');
       for(const skin of ['carbono','orbita','essencial']){
-        await page.selectOption('#panelAppearance',skin);
+        if(mobile) await page.locator('#skinButton').tap(); else await page.locator('#skinButton').click();
+        if(process.env.LUMEX_SHOTS && skin==='essencial') await page.screenshot({path:process.env.LUMEX_SHOTS+'/seletor-'+width+'.png'});
+        await page.locator('[data-skin='+skin+']').click();
         await delay(200);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         if(process.env.LUMEX_SHOTS) await page.screenshot({path:process.env.LUMEX_SHOTS+'/checkuser_panel-'+skin+'-'+width+'.png',fullPage:true});

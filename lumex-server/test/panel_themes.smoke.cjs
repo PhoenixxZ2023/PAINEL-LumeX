@@ -63,7 +63,8 @@ async function port(){
     const palettes=new Set();
     for(const skin of ['carbono','orbita','essencial']){
       await page.setViewportSize({width:1440,height:940});
-      await page.selectOption('#panelAppearance',skin);
+      await page.locator('#skinButton').click();
+      await page.locator('[data-skin='+skin+']').click();
       assert.equal(await current(),skin);
       await page.reload();
       await page.waitForSelector('.web-profiles');
@@ -74,6 +75,14 @@ async function port(){
       for(const width of [1440,900,390,320]){
         await page.setViewportSize({width,height:width>900?940:844});
         await delay(320);
+        await page.locator('#skinButton').click();
+        assert.equal(await page.locator('#skinPicker [aria-pressed=true]').getAttribute('data-skin'),skin);
+        assert.ok(await page.locator('#skinPicker').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if(process.env.LUMEX_SHOTS)await page.screenshot({path:path.join(process.env.LUMEX_SHOTS,'tema-'+skin+'-'+width+'.png')});
+        if(width===390) await page.locator('#skinClose').click();
+        else await page.keyboard.press('Escape');
+        await page.waitForSelector('#skinPicker',{state:'hidden'});
+        assert.equal(await current(),skin);
         if(process.env.LUMEX_SHOTS)await page.screenshot({path:path.join(process.env.LUMEX_SHOTS,skin+'-'+width+'.png'),fullPage:true});
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),skin+' '+width);
       }
