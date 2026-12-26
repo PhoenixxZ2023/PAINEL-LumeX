@@ -132,6 +132,21 @@ const MODES = {
   },
 };
 
+MODES.DRAGON_DNSST = {
+  label: 'DRAGON DNSST',
+  hint: 'Experimental: use apenas um cliente compatível. A publicação permanece desativada por padrão. Informe separadamente a chave pública DNSTT e o fingerprint SSH.',
+  groups: [
+    ['Identificação', COMMON_BASE],
+    ['DRAGON DNSST', [
+      { k: 'resolver', l: 'Resolvedor principal • IPv4 ou IPv4:porta', t: 'text', h: '1.1.1.1:53' },
+      { k: 'nameserver', l: 'Domínio delegado', t: 'text', h: 'ns.exemplo.com' },
+      { k: 'public_key', l: 'Chave Pública DNSTT', t: 'text', h: '64 hexadecimais' },
+      SSH_KEY,
+    ]],
+    ['Rede e aparência', EXTRA_FIELDS.filter(f => f.k === 'icon')],
+  ],
+};
+
 MODES.SSH_HCR2 = {
   label: 'SSH HCR 2.0',
   hint: 'Use o host e a porta do VPS Manager HCR 2.0 e configure o fingerprint SSH. A opção plain não usa TLS externo. APKs antigos não recebem este perfil.',
