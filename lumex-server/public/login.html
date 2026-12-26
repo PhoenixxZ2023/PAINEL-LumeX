@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
+  <meta name="google" content="notranslate">
+  <script src="/panel-locale.js?v=1"></script>
   <title>LumeX · Acesso ao Painel</title>
   <script src="/appearance.js?v=webskins4"></script>
-  <link rel="stylesheet" href="/style.css?v=webskins4">
+  <link rel="stylesheet" href="/style.css?v=panel-locale1">
   <style>
     .login-wrap {
       min-height: 100vh;
@@ -58,12 +60,22 @@
         <p class="form-error hidden" role="alert" id="loginErr"></p>
         <button class="btn primary" type="submit">Entrar no painel</button>
       </form>
+      <label class="fld panel-locale" for="panelLocale">
+          <span>Idioma do painel</span>
+          <select id="panelLocale" aria-label="Idioma do painel">
+            <option translate="no" lang="pt-BR" value="pt-BR">Português (Brasil)</option>
+            <option translate="no" lang="es" value="es">Español</option>
+            <option translate="no" lang="en" value="en">English</option>
+          </select>
+        </label>
     </section>
   </main>
   <script>
+    window.LumeXLocale.mount();
+    const loginText = window.LumeXLocale.t;
     if (new URLSearchParams(location.search).get('sessao') === 'expirada') {
       const err = document.getElementById('loginErr');
-      err.textContent = 'Sua sessão terminou. Entre novamente.';
+      err.textContent = loginText('Sua sessão terminou. Entre novamente.');
       err.classList.remove('hidden');
     }
     document.getElementById('loginForm').addEventListener('submit', async (ev) => {
@@ -80,7 +92,7 @@
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Falha no login');
+        if (!res.ok) throw new Error(window.LumeXLocale.loginError(data.error || 'Falha no login'));
         location.replace('/');
       } catch (e) {
         err.textContent = e.message;

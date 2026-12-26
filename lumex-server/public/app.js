@@ -1,5 +1,7 @@
 /* Painel LumeX - edicao dos JSONs servidos via gRPC */
 (() => {
+  window.LumeXLocale?.mount();
+  const t = window.LumeXLocale?.t ?? ((message) => message);
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
 
@@ -86,7 +88,7 @@
 
   function toast(msg, kind = '') {
     const t = $('#toast');
-    t.textContent = msg;
+    t.textContent = window.LumeXLocale?.t(msg) ?? msg;
     t.className = `toast show ${kind}`;
     clearTimeout(t._t);
     t._t = setTimeout(() => (t.className = 'toast'), 3200);
@@ -100,12 +102,12 @@
         returningToLogin = true;
         location.replace('/?sessao=expirada');
       }
-      throw new Error('Sessão expirada');
+      throw new Error(t('Sessão expirada'));
     }
     if (!res.ok) {
       let body;
       try { body = await res.json(); } catch (_) {}
-      const error = new Error(body?.error || res.statusText);
+      const error = new Error(t(body?.error || res.statusText));
       error.status = res.status;
       error.revision = body?.revision;
       throw error;
@@ -114,7 +116,7 @@
   }
 
   function revisionHeaders(revision) {
-    if (!revision) throw new Error('Use Atualizar para carregar a versão atual antes de alterar.');
+    if (!revision) throw new Error(t('Use Atualizar para carregar a versão atual antes de alterar.'));
     return { 'Content-Type': 'application/json', 'If-Match': '"' + revision + '"' };
   }
 
@@ -253,18 +255,18 @@
         `<button type="button" class="card overview-link" data-section="${file}">${icon(file)}<span>${title}</span><strong>${value}</strong></button>`
       ).join('')}</div>
       <div class="web-summary">
-        <section class="card"><h2>Perfis por protocolo</h2>
+        <section class="card"><h2>${t("Perfis por protocolo")}</h2>
           ${bars.length ? bars.map(([name, n]) =>
             `<div class="web-bar"><span>${esc(name)}</span><b>${n}</b><progress aria-label="${esc(name)}" max="${profiles.length}" value="${n}"></progress></div>`
           ).join('') : `<p>${configs.status === 'rejected' ? 'Não foi possível carregar os perfis.' : 'Cadastre uma conexão para ver os protocolos.'}</p>`}
         </section>
-        <section class="card"><h2>Ações rápidas</h2>
+        <section class="card"><h2>${t("Ações rápidas")}</h2>
           ${shortcuts.map(([file, label]) => `<button type="button" data-section="${file}">${icon(file)}${label}<span aria-hidden="true">›</span></button>`).join('')}
         </section>
       </div>
       ${profiles.length ? `<section class="card web-profiles">
-        <div><h2>Conexões cadastradas</h2><button class="btn ghost" type="button" data-section="configs">Ver todas</button></div>
-        <table><thead><tr><th>Nome</th><th>Protocolo</th><th>Status</th></tr></thead>
+        <div><h2>${t("Conexões cadastradas")}</h2><button class="btn ghost" type="button" data-section="configs">${t("Ver todas")}</button></div>
+        <table><thead><tr><th>${t("Nome")}</th><th>${t("Protocolo")}</th><th>${t("Status")}</th></tr></thead>
         <tbody>${profiles.slice(0,5).map(row => `<tr><td>${esc(row.name || 'Sem nome')}</td><td>${esc(modeLabel(connMode(row)))}</td><td><span class="${connActive(row)?'web-on':'web-off'}">${connActive(row)?'Ativa':'Inativa'}</span></td></tr>`).join('')}</tbody></table>
       </section>` : ''}`;
     editor.querySelectorAll('[data-section]').forEach(button =>
@@ -274,7 +276,7 @@
       const link = document.createElement('a');
       link.href = job.downloadUrl;
       link.className = 'btn primary';
-      link.textContent = 'Baixar APK gerado';
+      link.textContent = t("Baixar APK gerado");
       editor.append(link);
     }
   }
@@ -288,27 +290,27 @@
     const input=(key,label,value='',type='text',extra='')=>`<label>${label}<input required name="${key}" type="${type}" value="${esc(String(value))}" ${extra}></label>`;
     editor.innerHTML=`<section class="card recovery-card vps610">
       <aside class="vps-directory">
-        <header><h2>Servidores SSH</h2><span>${entries.filter(r=>r.active).length} de ${entries.length} no app</span></header>
+        <header><h2>${t("Servidores SSH")}</h2><span>${entries.filter(r=>r.active).length} de ${entries.length} no app</span></header>
         <div class="vlist"></div>
         ${entries.length ? '' : `<div class="vps-empty">
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M5 6.5h3m-3 11h3"/></svg>
-          <strong>Nenhum servidor cadastrado</strong><p>Use o formulário para adicionar uma VPS. Seus perfis de conexão continuam disponíveis.</p></div>`}
-        <details><summary>Como funcionam os grupos?</summary>
+          <strong>${t("Nenhum servidor cadastrado")}</strong><p>${t("Use o formulário para adicionar uma VPS. Seus perfis de conexão continuam disponíveis.")}</p></div>`}
+        <details><summary>${t("Como funcionam os grupos?")}</summary>
       <p>Cadastro opcional para SSH direto. As conexões tradicionais continuam independentes. Reúna até seis VPS ativas por grupo, com o mesmo login SSH. A prioridade 1 é a mais alta.</p>
-      <p>O aplicativo mede a disponibilidade TCP na rede do usuário. Abra o perfil no LumeX 6.1 e toque em <strong>Testar VPS e escolher modo</strong>.</p>
+      <p>${t("O aplicativo mede a disponibilidade TCP na rede do usuário. Abra o perfil no LumeX 6.1 e toque em")} <strong>${t("Testar VPS e escolher modo")}</strong>.</p>
         </details>
-      <details><summary>Transferência de perfis e diagnóstico da VPS</summary>
-      <p>Confira o endereço e a impressão digital antes de confirmar. A importação acrescenta VPS ao cadastro.</p>
-      <button class="btn" id="saveVps">Exportar JSON</button>
-      <label>Importar VPS ou abrir relatório do roteador<input type="file" id="loadVps" accept=".json"></label>
+      <details><summary>${t("Transferência de perfis e diagnóstico da VPS")}</summary>
+      <p>${t("Confira o endereço e a impressão digital antes de confirmar. A importação acrescenta VPS ao cadastro.")}</p>
+      <button class="btn" id="saveVps">${t("Exportar JSON")}</button>
+      <label>${t("Importar VPS ou abrir relatório do roteador")}<input type="file" id="loadVps" accept=".json"></label>
       <pre id="routerReport" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-        <details><summary>Backup do cadastro</summary>
-      <p>Cada alteração guarda a versão anterior das VPS. Restaurar substitui apenas esta lista. Uma nova restauração desfaz a última troca.</p>
-      <button class="btn" id="vrestore">Restaurar versão anterior</button>
+        <details><summary>${t("Backup do cadastro")}</summary>
+      <p>${t("Cada alteração guarda a versão anterior das VPS. Restaurar substitui apenas esta lista. Uma nova restauração desfaz a última troca.")}</p>
+      <button class="btn" id="vrestore">${t("Restaurar versão anterior")}</button>
         </details>
       </aside>
       <form autocomplete="off">
-        <h3 id="vtitle">Nova VPS</h3>
+        <h3 id="vtitle">${t("Nova VPS")}</h3>
         <div class="vfields">
         ${input('name','Nome','', 'text','maxlength="60"')}${input('host','IP ou domínio')}
         ${input('pool','Grupo de alternativas','principal','text','pattern="[A-Za-z0-9_\\-]{1,32}"')}
@@ -317,15 +319,15 @@
         ${input('udp','Porta UDPGW • 0 desliga',0,'number','min="0" max="65535"')}
         </div>
         ${input('fingerprint','Fingerprint SHA256 do servidor SSH','','text','placeholder="SHA256:…"')}
-        <label><input type="checkbox" name="active" checked> Publicar no app</label>
-        <p>Confirme a identidade SSH diretamente na VPS. Nunca informe a senha da VPS aqui.</p>
-        <button class="btn primary" type="submit">Salvar VPS</button>
-        <button type="reset" class="btn">Limpar</button>
+        <label><input type="checkbox" name="active" checked> ${t("Publicar no app")}</label>
+        <p>${t("Confirme a identidade SSH diretamente na VPS. Nunca informe a senha da VPS aqui.")}</p>
+        <button class="btn primary" type="submit">${t("Salvar VPS")}</button>
+        <button type="reset" class="btn">${t("Limpar")}</button>
       </form>
       <dialog id="vconfirm"><form autocomplete="off"><h3></h3>
-        <label>Senha do administrador<input name="current" type="password" autocomplete="current-password" required></label>
-        <p role="alert"></p><button type="submit" class="btn primary">Confirmar</button>
-        <button type="button" class="btn">Cancelar</button></form></dialog></section>`;
+        <label>${t("Senha do administrador")}<input name="current" type="password" autocomplete="current-password" required></label>
+        <p role="alert"></p><button type="submit" class="btn primary">${t("Confirmar")}</button>
+        <button type="button" class="btn">${t("Cancelar")}</button></form></dialog></section>`;
     const form=editor.querySelector('.vps610 > form'),list=editor.querySelector('.vlist'),box=editor.querySelector('#vconfirm');
     let index=-1;
     const confirmChange=(title,data)=>{
@@ -372,7 +374,7 @@
       const item=document.createElement('article');
       item.innerHTML=`<strong>${esc(r.name)} · ${r.active?'Ativa':'Pausada'}</strong><p>${esc(r.host)} · SSH ${Number(r.port)} · ${esc(r.pool)} · prioridade ${Number(r.priority)}</p>
         <small>Outros perfis no endereço · ${esc(modesFor(r)||'nenhum')}</small>
-        <div><button class="btn">Editar</button> <button class="btn">Excluir</button></div>`;
+        <div><button class="btn">${t("Editar")}</button> <button class="btn">${t("Excluir")}</button></div>`;
       const [edit,remove]=item.querySelectorAll('button');
       edit.onclick=()=>{
         index=n;editor.querySelector('#vtitle').textContent='Editar VPS';
@@ -382,7 +384,7 @@
       remove.onclick=()=>confirmChange('Excluir '+r.name+'?',entries.filter((_,i)=>i!==n));
       list.append(item);
     });
-    form.onreset=()=>{index=-1;editor.querySelector('#vtitle').textContent='Nova VPS';};
+    form.onreset=()=>{index=-1;editor.querySelector('#vtitle').textContent=t("Nova VPS");};
     form.onsubmit=ev=>{
       ev.preventDefault();
       const row=Object.fromEntries(new FormData(form));
@@ -581,23 +583,23 @@
     const state = await api('/api/vpn-performance');
     if (token !== buildWatchToken || current !== 'performance') return;
     editor.innerHTML = `<section class="card recovery-card vpn-settings">
-      <h2>Preferências de desempenho</h2>
-      <p>Os usuários podem mudar esses padrões em Motor VPN. As alterações valem após atualizar a lista de servidores e reconectar.</p>
+      <h2>${t("Preferências de desempenho")}</h2>
+      <p>${t("Os usuários podem mudar esses padrões em Motor VPN. As alterações valem após atualizar a lista de servidores e reconectar.")}</p>
       <form><fieldset>
-        <section><label>Motor SSH • Android 6.1.2+
+        <section><label>${t("Motor SSH • Android 6.1.2+")}
           <select name="engine">
-            <option value="btun">BTUN • padrão</option>
+            <option value="btun">${t("BTUN • padrão")}</option>
             <option value="hev">HEV</option>
-            <option value="gvisor">gVisor Netstack • experimental IPv4</option>
+            <option value="gvisor">${t("gVisor Netstack • experimental IPv4")}</option>
           </select>
         </label>
-        <p data-gvisor-notice role="note" aria-live="polite" hidden><strong>gVisor experimental</strong><br>O gVisor pode melhorar a estabilidade da conexão, mas também pode consumir mais bateria e usar mais memória RAM. O efeito varia conforme o aparelho e a rede.</p><p>Aplica-se a perfis SSH quando o celular usa Automático. A seleção manual tem prioridade. Se o gVisor não iniciar, o app tenta o HEV.</p>
-        <label><input type="checkbox" name="gamer"> Ativar Modo Gamer por padrão</label>
+        <p data-gvisor-notice role="note" aria-live="polite" hidden><strong>${t("gVisor experimental")}</strong><br>${t("O gVisor pode melhorar a estabilidade da conexão, mas também pode consumir mais bateria e usar mais memória RAM. O efeito varia conforme o aparelho e a rede.")}</p><p>${t("Aplica-se a perfis SSH quando o celular usa Automático. A seleção manual tem prioridade. Se o gVisor não iniciar, o app tenta o HEV.")}</p>
+        <label><input type="checkbox" name="gamer"> ${t("Ativar Modo Gamer por padrão")}</label>
         <p>Confere a porta UDPGW do perfil, mantém o canal a cada 10 segundos de inatividade e descarta os pacotes mais antigos em caso de fila cheia. O UDP continua desligado se o usuário o desativou.</p>
-        <p>O MTU automático fica entre 1280 e 1400. Buffers automáticos usam 8 KiB. Os valores manuais do aplicativo têm prioridade.</p>
-        <label>DNS pelo SSH
+        <p>${t("O MTU automático fica entre 1280 e 1400. Buffers automáticos usam 8 KiB. Os valores manuais do aplicativo têm prioridade.")}</p>
+        <label>${t("DNS pelo SSH")}
           <select name="dns">
-            <option value="tcp">TCP • DNS do perfil</option>
+            <option value="tcp">${t("TCP • DNS do perfil")}</option>
             <option value="cf-dot">Cloudflare • DoT</option>
             <option value="cf-doh">Cloudflare • DoH</option>
             <option value="google-dot">Google • DoT</option>
@@ -606,7 +608,7 @@
         </label>
         <p>DoH e DoT encaminham as consultas DNS da porta 53 ao provedor escolhido. Se ele falhar, a consulta falha sem retornar ao DNS comum. O DNS manual ou da rede no celular prevalece sobre o padrão do painel.</p>
         </section>
-        <button type="submit" class="btn primary">Salvar alterações</button>
+        <button type="submit" class="btn primary">${t("Salvar alterações")}</button>
       </fieldset><p role="status" aria-live="polite"></p></form></section>`;
     const form = $('form', editor), fields = form.elements;
     fields.gamer.checked = state.gamer;
@@ -614,14 +616,14 @@
     const showCost=()=>form.querySelector('[data-gvisor-notice]').hidden=fields.engine.value!=='gvisor';
     fields.engine.addEventListener('change',showCost);showCost();
     const extra=document.createElement('section');
-    extra.innerHTML=`<h3>Jogos e redes • 6.2.0</h3>
-      <label>Jogos sugeridos • um pacote Android por linha<textarea name="games" rows="3" placeholder="com.exemplo.jogo"></textarea></label>
-      <p>A lista complementa os jogos identificados no celular. O usuário escolhe quais apps entram na VPN.</p>
-      <label>Rede = ID do perfil<textarea name="networks" rows="4" placeholder="wifi=perfil-casa&#10;mobile=perfil-movel"></textarea></label>
-      <p>Use wifi, mobile, 4g, 5g ou o código MCC+MNC da operadora. A operadora tem prioridade. O usuário confirma a troca em Motor VPN.</p>
-      <details><summary>Consultar IDs dos perfis</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
-      <label>Aviso no app<input name="event" maxlength="140"></label>
-      <label>Código da versão disponível • 0 desliga o aviso<input name="latest" type="number" min="0" max="2100000000"></label>`;
+    extra.innerHTML=`<h3>${t("Jogos e redes • 6.2.0")}</h3>
+      <label>${t("Jogos sugeridos • um pacote Android por linha")}<textarea name="games" rows="3" placeholder="com.exemplo.jogo"></textarea></label>
+      <p>${t("A lista complementa os jogos identificados no celular. O usuário escolhe quais apps entram na VPN.")}</p>
+      <label>${t("Rede = ID do perfil")}<textarea name="networks" rows="4" placeholder="wifi=perfil-casa&#10;mobile=perfil-movel"></textarea></label>
+      <p>${t("Use wifi, mobile, 4g, 5g ou o código MCC+MNC da operadora. A operadora tem prioridade. O usuário confirma a troca em Motor VPN.")}</p>
+      <details><summary>${t("Consultar IDs dos perfis")}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+      <label>${t("Aviso no app")}<input name="event" maxlength="140"></label>
+      <label>${t("Código da versão disponível • 0 desliga o aviso")}<input name="latest" type="number" min="0" max="2100000000"></label>`;
     form.querySelector('fieldset').insertBefore(extra,form.querySelector('[type=submit]'));
     fields.games.value=(state.games||[]).join('\n');
     fields.networks.value=Object.entries(state.networks||{}).map(([k,v])=>k+'='+v).join('\n');
@@ -645,7 +647,7 @@
       e.preventDefault();
       const note = $('[role=status]', form);
       $('fieldset', form).disabled = true;
-      note.textContent = 'Salvando…';
+      note.textContent = t("Salvando…");
       try {
         const saved = await api('/api/vpn-performance', { method:'PUT', headers:revisionHeaders(state.revision),
           body: JSON.stringify({ gamer:fields.gamer.checked, dns:fields.dns.value, engine:fields.engine.value,...read620() }) });
@@ -664,19 +666,19 @@
     const active = () => token === buildWatchToken && current === 'recovery';
     if (!active()) return;
     editor.innerHTML = `<section class="card recovery-card vpn-settings">
-      <h2>Recuperação automática</h2>
-      <p>O aplicativo continua tentando recuperar quedas do motor. Desconectar cancela a recuperação.</p>
+      <h2>${t("Recuperação automática")}</h2>
+      <p>${t("O aplicativo continua tentando recuperar quedas do motor. Desconectar cancela a recuperação.")}</p>
       <form><fieldset>
-        <section class="vpn-events"><h3>Quando reconectar</h3><label><input type="checkbox" name="handover"> Reconectar ao mudar de rede</label>
-        <label><input type="checkbox" name="wake"> Verificar a rede ao desbloquear a tela</label>
-        </section><section><h3>Diagnóstico SSH</h3>
-        <label><input type="checkbox" name="probe"> Testar a saída TCP pelo túnel</label>
-        <p>O servidor abre conexões TCP na porta 443 de 1.1.1.1 e, se necessário, 8.8.8.8. Esses destinos veem o IP de saída da VPS. Nenhuma credencial é enviada.</p>
-        <div class="vpn-limits"><label>Intervalo <select name="interval"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select></label>
-        <label>Falhas consecutivas <select name="failures"><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
-        <p>O teste só inicia a recuperação após uma resposta anterior e sem novos dados recebidos. Não mede a velocidade.</p>
+        <section class="vpn-events"><h3>${t("Quando reconectar")}</h3><label><input type="checkbox" name="handover"> ${t("Reconectar ao mudar de rede")}</label>
+        <label><input type="checkbox" name="wake"> ${t("Verificar a rede ao desbloquear a tela")}</label>
+        </section><section><h3>${t("Diagnóstico SSH")}</h3>
+        <label><input type="checkbox" name="probe"> ${t("Testar a saída TCP pelo túnel")}</label>
+        <p>${t("O servidor abre conexões TCP na porta 443 de 1.1.1.1 e, se necessário, 8.8.8.8. Esses destinos veem o IP de saída da VPS. Nenhuma credencial é enviada.")}</p>
+        <div class="vpn-limits"><label>${t("Intervalo")} <select name="interval"><option value="15">15 segundos</option><option value="30">30 segundos</option><option value="60">60 segundos</option></select></label>
+        <label>${t("Falhas consecutivas")} <select name="failures"><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
+        <p>${t("O teste só inicia a recuperação após uma resposta anterior e sem novos dados recebidos. Não mede a velocidade.")}</p>
         </section>
-        <button type="submit" class="btn primary">Salvar alterações</button>
+        <button type="submit" class="btn primary">${t("Salvar alterações")}</button>
       </fieldset><p role="status" aria-live="polite"></p></form></section>`;
     const form = $('form', editor), fields = form.elements;
     for (const k of ['handover','wake','probe']) fields[k].checked = state[k];
@@ -688,7 +690,7 @@
       e.preventDefault();
       const note = $('[role=status]', form);
       $('fieldset', form).disabled = true;
-      note.textContent = 'Salvando…';
+      note.textContent = t("Salvando…");
       try {
         const saved = await api('/api/vpn-recovery', { method:'PUT', headers:revisionHeaders(state.revision),
           body: JSON.stringify({ handover:fields.handover.checked, wake:fields.wake.checked,
@@ -711,21 +713,21 @@
     let revision = state.revision;
     editor.innerHTML = `<section class="card checkuser-card" aria-labelledby="checkuserTitle">
       <h2 id="checkuserTitle">CheckUser LumeX</h2>
-      <p class="muted">Mostre usuário, vencimento e limite de conexões no app.</p>
+      <p class="muted">${t("Mostre usuário, vencimento e limite de conexões no app.")}</p>
       <form class="checkuser-form">
         <details class="cu-help" id="cuV2">
-          <summary>Minha conta • CheckUser 2.0 (app 6.3.0)</summary>
-          <p><label><input type="checkbox" id="cuAuto"> Abrir automaticamente após autenticação SSH ou LXPROTO BHTTP/XHTTP</label></p>
-          <p><label><input type="checkbox" id="cuDetails"> Mostrar servidor e modo no aplicativo</label></p>
-          <p><label>API opcional de contas vinculadas <input style="width:100%" id="cuApi" type="url" placeholder="https://vpn.exemplo.com:2053/v2/account"></label></p>
-          <p class="muted">A consulta por código é manual. O código é individual e deve ficar fora do painel. O serviço mantém um cadastro separado na VPS.</p>
-          <p><label>Avisar quando faltarem até <input id="cuDays" type="number" min="0" max="30" required> dias (0 desativa)</label></p>
-          <p><label>Aviso de vencimento <input style="width:100%" id="cuMessage" maxlength="100" required></label></p>
-          <p><label>Modos excluídos, separados por vírgula <input style="width:100%" id="cuModes" placeholder="SSH_PROXY, VLESS"></label></p>
-          <p><label>IDs de perfis excluídos <input style="width:100%" id="cuProfiles" placeholder="vps-1, vps-2"></label></p>
+          <summary>${t("Minha conta • CheckUser 2.0 (app 6.3.0)")}</summary>
+          <p><label><input type="checkbox" id="cuAuto"> ${t("Abrir automaticamente após autenticação SSH ou LXPROTO BHTTP/XHTTP")}</label></p>
+          <p><label><input type="checkbox" id="cuDetails"> ${t("Mostrar servidor e modo no aplicativo")}</label></p>
+          <p><label>${t("API opcional de contas vinculadas")} <input style="width:100%" id="cuApi" type="url" placeholder="https://vpn.exemplo.com:2053/v2/account"></label></p>
+          <p class="muted">${t("A consulta por código é manual. O código é individual e deve ficar fora do painel. O serviço mantém um cadastro separado na VPS.")}</p>
+          <p><label>${t("Avisar quando faltarem até")} <input id="cuDays" type="number" min="0" max="30" required> ${t("dias (0 desativa)")}</label></p>
+          <p><label>${t("Aviso de vencimento")} <input style="width:100%" id="cuMessage" maxlength="100" required></label></p>
+          <p><label>${t("Modos excluídos, separados por vírgula")} <input style="width:100%" id="cuModes" placeholder="SSH_PROXY, VLESS"></label></p>
+          <p><label>${t("IDs de perfis excluídos")} <input style="width:100%" id="cuProfiles" placeholder="vps-1, vps-2"></label></p>
         </details>
         <label class="checkuser-control" for="checkuserEnabled">
-          <span>Permitir CheckUser no aplicativo</span>
+          <span>${t("Permitir CheckUser no aplicativo")}</span>
           <span class="cu-switch">
             <input type="checkbox" role="switch" id="checkuserEnabled" ${saved ? 'checked' : ''}>
             <span class="cu-switch-track" aria-hidden="true"></span>
@@ -737,16 +739,16 @@
             <span class="cu-version">App 5.0.57+</span>
           </div>
           <div class="cu-field">
-            <label for="checkuserLxprotoUrl">URL HTTPS do CheckUser</label>
+            <label for="checkuserLxprotoUrl">${t("URL HTTPS do CheckUser")}</label>
             <input id="checkuserLxprotoUrl" type="url" maxlength="320" inputmode="url" autocapitalize="none"
               autocomplete="off" spellcheck="false" placeholder="https://vpn.exemplo.com:2053/v1/checkuser"
               aria-describedby="checkuserLxprotoHint">
-            <p class="muted" id="checkuserLxprotoHint">Use a URL do serviço configurado no VPS-MANAGER. Deixe em branco para desativar só o LXPROTO. Não insira senha nem token aqui.</p>
+            <p class="muted" id="checkuserLxprotoHint">${t("Use a URL do serviço configurado no VPS-MANAGER. Deixe em branco para desativar só o LXPROTO. Não insira senha nem token aqui.")}</p>
           </div>
         </section>
         <section class="cu-appearance" aria-labelledby="checkuserGalleryTitle">
           <div class="cu-section-head">
-            <h3 id="checkuserGalleryTitle">Estilos do aviso</h3>
+            <h3 id="checkuserGalleryTitle">${t("Estilos do aviso")}</h3>
             <span class="cu-version">App 5.0.54+</span>
           </div>
           <div class="cu-choices" role="group" aria-label="Estilo do aviso">
@@ -756,49 +758,49 @@
               <span class="cu-tile-check" aria-hidden="true">✓</span>
             </button>`).join('')}
             <button type="button" class="cu-tile cu-personal" id="checkuserCustomize" data-cu-preset="custom" aria-pressed="false" aria-controls="checkuserCustom" aria-expanded="false">
-              <span class="cu-tile-copy"><strong>Personalizar</strong><small>Cores, fonte e tamanho</small></span>
+              <span class="cu-tile-copy"><strong>${t("Personalizar")}</strong><small>${t("Cores, fonte e tamanho")}</small></span>
               <span class="cu-swatches" aria-hidden="true">${['background', 'title', 'date', 'button'].map(key => '<i data-cu-swatch="' + key + '"></i>').join('')}</span>
               <span class="cu-tile-check" aria-hidden="true">✓</span>
             </button>
           </div>
           <fieldset id="checkuserCustom" class="cu-custom" hidden>
-            <legend>Personalizar modal</legend>
+            <legend>${t("Personalizar modal")}</legend>
             <div class="cu-custom-fields">
               <div class="cu-field cu-font">
-                <label for="checkuserFont">Fonte</label>
+                <label for="checkuserFont">${t("Fonte")}</label>
                 <select id="checkuserFont">${Object.entries(checkUserFonts).map(([id, [name]]) => '<option value="' + id + '">' + name + '</option>').join('')}</select>
               </div>
               <div class="cu-field">
-                <label for="checkuserWidth">Largura <output id="checkuserWidthValue" for="checkuserWidth"></output></label>
+                <label for="checkuserWidth">${t("Largura")} <output id="checkuserWidthValue" for="checkuserWidth"></output></label>
                 <input id="checkuserWidth" type="range" min="80" max="96" step="1">
               </div>
               <div class="cu-field">
-                <label for="checkuserHeight">Altura mín. <output id="checkuserHeightValue" for="checkuserHeight"></output></label>
+                <label for="checkuserHeight">${t("Altura mín.")} <output id="checkuserHeightValue" for="checkuserHeight"></output></label>
                 <input id="checkuserHeight" type="range" min="240" max="480" step="1">
               </div>
             </div>
             <div class="cu-colors">${Object.entries(checkUserColors).map(([key, [label]]) => '<label><input type="color" data-cu-color="' + key + '"><span>' + label + '</span></label>').join('')}</div>
-            <p class="muted">A prévia ajusta textos com pouco contraste para manter a leitura.</p>
+            <p class="muted">${t("A prévia ajusta textos com pouco contraste para manter a leitura.")}</p>
             <div class="cu-custom-actions">
-              <button type="button" class="btn cu-reset">Restaurar visual</button>
+              <button type="button" class="btn cu-reset">${t("Restaurar visual")}</button>
               <button type="button" class="btn cu-done">OK</button>
             </div>
           </fieldset>
         </section>
           <section class="cu-apply" aria-labelledby="checkuserApplyTitle">
-            <div class="cu-section-head"><h3 id="checkuserApplyTitle">Aplicar tema</h3></div>
+            <div class="cu-section-head"><h3 id="checkuserApplyTitle">${t("Aplicar tema")}</h3></div>
             <figure class="cu-figure">
-              <figcaption id="checkuserPreviewTitle" tabindex="-1">Prévia ao vivo <span class="muted">· Dados de exemplo</span></figcaption>
+              <figcaption id="checkuserPreviewTitle" tabindex="-1">${t("Prévia ao vivo")} <span class="muted">· Dados de exemplo</span></figcaption>
               <div class="cu-preview" role="group"></div>
             </figure>
             <div class="checkuser-actions">
-              <button type="submit" class="btn primary" disabled>Aplicar tema</button>
+              <button type="submit" class="btn primary" disabled>${t("Aplicar tema")}</button>
               <span class="muted checkuser-status" role="status"></span>
             </div>
           </section>
         <details class="cu-help muted">
-          <summary>Compatibilidade e funcionamento</summary>
-          <p>Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com <strong>SSH direto</strong>, <strong>SSH + BHTTP clássico</strong> e, desde a versão 5.0.53, <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. Na 6.3.0 também aceita BHTTP v2, SSH proxy, SSL, SSH XHTTP e túneis DNS que autenticam por SSH. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
+          <summary>${t("Compatibilidade e funcionamento")}</summary>
+          <p>${t("Confira se o CheckUser está habilitado no VPS-MANAGER e no aplicativo. Funciona com")} <strong>${t("SSH direto")}</strong>, <strong>${t("SSH + BHTTP clássico")}</strong> ${t("e, desde a versão 5.0.53,")} <strong>SSH HCR 2.0</strong>, <strong>HCR Forjado</strong> e <strong>HCR Game</strong>. Na 6.3.0 também aceita BHTTP v2, SSH proxy, SSL, SSH XHTTP e túneis DNS que autenticam por SSH. Os estilos exigem o app 5.0.54 ou superior; versões anteriores mantêm o Padrão.</p>
           <p>Em SSH, usa a sessão do perfil sem enviar a senha ao CheckUser. Não abre outra porta para a consulta SSH. Em LXPROTO, o app 5.0.58 ou superior usa a sessão conectada para autorizar a consulta HTTPS. Só o app 5.0.57 precisa de token manual. O painel não instala serviços na VPS.</p>
         </details>
       </form>
@@ -832,7 +834,7 @@
     const changed = () => {
       const urlChanged = lxprotoUrl.value.trim() !== savedLxprotoUrl;
       const dirty = JSON.stringify(readV2()) !== savedV2 || toggle.checked !== saved || urlChanged || JSON.stringify(appearance.read()) !== savedAppearance;
-      if (!saving) button.textContent = urlChanged || JSON.stringify(readV2()) !== savedV2 ? 'Salvar configuração' : 'Aplicar tema';
+      if (!saving) button.textContent = urlChanged || JSON.stringify(readV2()) !== savedV2 ? t("Salvar configuração") : t("Aplicar tema");
       button.disabled = saving || !dirty;
       if (!dirty) showState();
       else if (!saving) status.textContent = 'Alteração não salva.';
@@ -952,10 +954,10 @@
       $('#editor').innerHTML = `
         <div class="build-panel">
           <article class="card build-card">
-            <div class="build-head"><h3>Enviar APK base</h3></div>
-            <p class="build-hint">Escolha o APK base oficial (até 128 MiB). O painel confere o SHA-256 antes de guardar o arquivo; o envio por FTP e a opção 14 continuam disponíveis.</p>
+            <div class="build-head"><h3>${t("Enviar APK base")}</h3></div>
+            <p class="build-hint">${t("Escolha o APK base oficial (até 128 MiB). O painel confere o SHA-256 antes de guardar o arquivo; o envio por FTP e a opção 14 continuam disponíveis.")}</p>
             <div class="build-actions">
-              <button type="button" class="btn primary" id="chooseApkBase" ${info.baseUpload?.enabled ? '' : 'disabled'}>Escolher APK base</button>
+              <button type="button" class="btn primary" id="chooseApkBase" ${info.baseUpload?.enabled ? '' : 'disabled'}>${t("Escolher APK base")}</button>
               <input type="file" id="apkBaseFile" class="hidden" accept=".apk,application/vnd.android.package-archive" aria-label="APK base oficial">
             </div>
             <progress id="apkUploadProgress" class="apk-upload-progress hidden" max="100" value="0" aria-label="Progresso do envio"></progress>
@@ -964,80 +966,80 @@
 
           <article class="card build-card">
             <div class="build-head">
-              <h3>Gerar APK nesta VPS</h3>
+              <h3>${t("Gerar APK nesta VPS")}</h3>
               ${canBuild ? '<span class="badge mode">pronto para gerar</span>' : '<span class="badge inactive">verifique os requisitos</span>'}
             </div>
-            <p class="build-hint">O APK será compilado apontando para <strong>${esc(host || 'endereço não configurado')}:${esc(port)}</strong>. A compilação pode levar alguns minutos.</p>
+            <p class="build-hint">${t("O APK será compilado apontando para")} <strong>${esc(host || 'endereço não configurado')}:${esc(port)}</strong>. A compilação pode levar alguns minutos.</p>
             <div class="build-actions">
-              <label for="buildEdition">Edição:</label>
+              <label for="buildEdition">${t("Edição:")}</label>
               <select id="buildEdition" aria-label="Edição do APK">
-                <option value="universal" ${edition === 'universal' ? 'selected' : ''} ${editions.universal ? '' : 'disabled'}>Universal · 32 e 64 bits</option>
-                <option value="arm64" ${edition === 'arm64' ? 'selected' : ''} ${editions.arm64 ? '' : 'disabled'}>ARM64 · APK leve (64 bits)</option>
+                <option value="universal" ${edition === 'universal' ? 'selected' : ''} ${editions.universal ? '' : 'disabled'}>${t("Universal · 32 e 64 bits")}</option>
+                <option value="arm64" ${edition === 'arm64' ? 'selected' : ''} ${editions.arm64 ? '' : 'disabled'}>${t("ARM64 · APK leve (64 bits)")}</option>
               </select>
-              <button class="btn primary" id="generateApk" type="button" ${canBuild ? '' : 'disabled'}>Gerar APK agora</button>
-              <a class="btn primary hidden" id="downloadBuildApk" href="#">Baixar APK gerado</a>
+              <button class="btn primary" id="generateApk" type="button" ${canBuild ? '' : 'disabled'}>${t("Gerar APK agora")}</button>
+              <a class="btn primary hidden" id="downloadBuildApk" href="#">${t("Baixar APK gerado")}</a>
             </div>
-            <p class="build-hint">Envie a base da edição desejada. Se não souber a arquitetura do aparelho, use Universal.</p>
+            <p class="build-hint">${t("Envie a base da edição desejada. Se não souber a arquitetura do aparelho, use Universal.")}</p>
             <p class="build-hint" id="buildProgress" role="status">${esc(buildHint)}</p>
             <details id="buildDetails" class="build-details hidden">
-              <summary>Detalhes da compilação</summary>
+              <summary>${t("Detalhes da compilação")}</summary>
               <pre id="buildLog" class="build-log"></pre>
             </details>
           </article>
 
           <article class="card build-card">
             <div class="build-head">
-              <h3>Status do servidor</h3>
+              <h3>${t("Status do servidor")}</h3>
               ${info.ready ? '<span class="badge mode">chaves prontas</span>' : '<span class="badge inactive">chaves incompletas</span>'}
             </div>
             <div class="build-grid">
-              <div class="build-stat"><span>Host no APK</span><strong>${esc(host || 'não configurado')}</strong></div>
-              <div class="build-stat"><span>Porta gRPC</span><strong>${esc(port)}</strong></div>
-              <div class="build-stat"><span>Painel</span><strong>${esc(info.panelPort || '')}</strong></div>
+              <div class="build-stat"><span>${t("Host no APK")}</span><strong>${esc(host || 'não configurado')}</strong></div>
+              <div class="build-stat"><span>${t("Porta gRPC")}</span><strong>${esc(port)}</strong></div>
+              <div class="build-stat"><span>${t("Painel")}</span><strong>${esc(info.panelPort || '')}</strong></div>
               <div class="build-stat"><span>TLS</span><strong>${info.tls ? 'sim' : 'não (h2c)'}</strong></div>
               <div class="build-stat"><span>ca.pem</span>${ok(info.files && info.files.caPem)}</div>
               <div class="build-stat"><span>server_reply_key.json</span>${ok(info.files && info.files.replyPub)}</div>
               <div class="build-stat"><span>server.pem</span>${ok(info.files && info.files.serverPem)}</div>
-              <div class="build-stat"><span>chave privada reply</span>${ok(info.files && info.files.replyPriv)}</div>
-              <div class="build-stat"><span>Compilador na VPS</span>${requirementBadge(requirements.compiler, 'Compilador não instalado ou inacessível')}</div>
-              <div class="build-stat"><span>APK base</span>${requirementBadge(requirements.baseApk || editions.arm64, 'APK base não encontrado ou inacessível')}</div>
-              <div class="build-stat"><span>Senha de assinatura</span>${requirementBadge(requirements.signing, 'Senha de assinatura não configurada')}</div>
+              <div class="build-stat"><span>${t("chave privada reply")}</span>${ok(info.files && info.files.replyPriv)}</div>
+              <div class="build-stat"><span>${t("Compilador na VPS")}</span>${requirementBadge(requirements.compiler, 'Compilador não instalado ou inacessível')}</div>
+              <div class="build-stat"><span>${t("APK base")}</span>${requirementBadge(requirements.baseApk || editions.arm64, 'APK base não encontrado ou inacessível')}</div>
+              <div class="build-stat"><span>${t("Senha de assinatura")}</span>${requirementBadge(requirements.signing, 'Senha de assinatura não configurada')}</div>
             </div>
           </article>
 
           <article class="card build-card">
-            <div class="build-head"><h3>Chaves públicas</h3></div>
-            <p class="build-hint">Disponíveis para o fluxo manual em um PC. A chave privada não é exposta pelo painel.</p>
+            <div class="build-head"><h3>${t("Chaves públicas")}</h3></div>
+            <p class="build-hint">${t("Disponíveis para o fluxo manual em um PC. A chave privada não é exposta pelo painel.")}</p>
             <div class="build-actions">
-              <a class="btn primary" href="/api/build-keys/ca.pem">Baixar ca.pem</a>
-              <a class="btn primary" href="/api/build-keys/server_reply_key.json">Baixar server_reply_key.json</a>
+              <a class="btn primary" href="/api/build-keys/ca.pem">${t("Baixar ca.pem")}</a>
+              <a class="btn primary" href="/api/build-keys/server_reply_key.json">${t("Baixar server_reply_key.json")}</a>
             </div>
           </article>
 
           <article class="card build-card">
-            <div class="build-head"><h3>Compilação manual opcional (PC)</h3></div>
-            <p class="build-hint">Se preferir compilar fora da VPS, use estes comandos na pasta <code>lumex-apk-builder</code> com o SDK Android e as dependências instaladas:</p>
+            <div class="build-head"><h3>${t("Compilação manual opcional (PC)")}</h3></div>
+            <p class="build-hint">${t("Se preferir compilar fora da VPS, use estes comandos na pasta")} <code>lumex-apk-builder</code> ${t("com o SDK Android e as dependências instaladas:")}</p>
             <div class="cmd-block">
               <code id="cmdSync">${esc(syncCmd)}</code>
-              <button class="btn ghost" type="button" data-copy="${esc(syncCmd)}">Copiar</button>
+              <button class="btn ghost" type="button" data-copy="${esc(syncCmd)}">${t("Copiar")}</button>
             </div>
             <div class="cmd-block">
               <code id="cmdBuild">${esc(buildCmd)}</code>
-              <button class="btn ghost" type="button" data-copy="${esc(buildCmd)}">Copiar</button>
+              <button class="btn ghost" type="button" data-copy="${esc(buildCmd)}">${t("Copiar")}</button>
             </div>
             <div class="cmd-block">
               <code>adb install -r dist/LumeX-VPN.apk</code>
-              <button class="btn ghost" type="button" data-copy="adb install -r dist/LumeX-VPN.apk">Copiar</button>
+              <button class="btn ghost" type="button" data-copy="adb install -r dist/LumeX-VPN.apk">${t("Copiar")}</button>
             </div>
           </article>
 
           <article class="card build-card">
-            <div class="build-head"><h3>Observações</h3></div>
+            <div class="build-head"><h3>${t("Observações")}</h3></div>
             <ul class="build-notes">
-              <li>O APK embute o host, a porta, a CA e a chave pública de assinatura.</li>
-              <li>Se as chaves do servidor forem regeneradas, gere um novo APK antes de distribuir o app.</li>
-              <li>O painel sincroniza somente as chaves públicas para o compilador; a chave privada do servidor nunca é copiada.</li>
-              <li>Após instalar, limpe os dados do app se a lista de conexões não atualizar.</li>
+              <li>${t("O APK embute o host, a porta, a CA e a chave pública de assinatura.")}</li>
+              <li>${t("Se as chaves do servidor forem regeneradas, gere um novo APK antes de distribuir o app.")}</li>
+              <li>${t("O painel sincroniza somente as chaves públicas para o compilador; a chave privada do servidor nunca é copiada.")}</li>
+              <li>${t("Após instalar, limpe os dados do app se a lista de conexões não atualizar.")}</li>
             </ul>
           </article>
         </div>`;
@@ -1074,7 +1076,7 @@
         chooseApk.disabled = true;
         apkProgress.value = 0;
         apkProgress.classList.remove('hidden');
-        apkStatus.textContent = 'Preparando envio…';
+        apkStatus.textContent = t("Preparando envio…");
         let route;
         try {
           const upload = await api('/api/build-base-upload', {
@@ -1134,7 +1136,7 @@
         }
         if (job.status === 'done' && download && job.downloadUrl) {
           download.href = job.downloadUrl;
-          download.textContent = job.edition === 'arm64' ? 'Baixar APK ARM64' : 'Baixar APK universal';
+          download.textContent = job.edition === 'arm64' ? t("Baixar APK ARM64") : t("Baixar APK universal");
           download.classList.remove('hidden');
         }
         if (job.status === 'failed' && progress) {
@@ -1145,7 +1147,7 @@
       const watchJob = async (id) => {
         if (buildButton && isWatcherAlive()) {
           buildButton.disabled = true;
-          buildButton.textContent = 'Compilando…';
+          buildButton.textContent = t("Compilando…");
         }
         try {
           while (isWatcherAlive()) {
@@ -1153,7 +1155,7 @@
             if (!isWatcherAlive()) return;
             showJob(job);
             if (job.status === 'done') {
-              toast('APK gerado. Use o botão para baixar.', 'ok');
+              toast(t("APK gerado. Use o botão para baixar."), 'ok');
               break;
             }
             if (job.status === 'failed') {
@@ -1165,7 +1167,7 @@
         } finally {
           if (buildButton && isWatcherAlive()) {
             buildButton.disabled = !canBuild;
-            buildButton.textContent = 'Gerar outro APK';
+            buildButton.textContent = t("Gerar outro APK");
           }
         }
       };
@@ -1175,7 +1177,7 @@
       if (buildButton && canBuild) {
         buildButton.addEventListener('click', async () => {
           buildButton.disabled = true;
-          buildButton.textContent = 'Iniciando…';
+          buildButton.textContent = t("Iniciando…");
           if (progress) progress.textContent = `Solicitando compilação para ${host}:${port}…`;
           previousStatus = 'starting';
           details.classList.remove('hidden');
@@ -1196,7 +1198,7 @@
             if (log) log.textContent = e.message;
             toast('Erro no build: ' + e.message, 'err');
             buildButton.disabled = false;
-            buildButton.textContent = 'Gerar APK agora';
+            buildButton.textContent = t("Gerar APK agora");
           }
         });
       }
@@ -1274,7 +1276,7 @@
       ? `<img class="theme-phone-logo" src="${esc(p.APP_LOGO.trim())}" alt="">`
       : '<div class="theme-phone-logo-fallback"><img src="/lumex.svg" alt="" width="36" height="36"></div>';
     const hasHtml = !!themeLayoutHtml(theme);
-    return `<div class="theme-phone" style="--theme-phone-bg:${bg};--theme-phone-card:${card};--theme-phone-button:${button};--theme-phone-text:${text}"><div class="theme-phone-notch"></div><div class="theme-phone-status"><span>9:41</span><span>● ● ▰</span></div><div class="theme-phone-content">${logo}<div class="theme-phone-brand">LumeX</div>${hasHtml ? '<iframe class="theme-phone-webview-frame" title="Prévia HTML do tema" sandbox=""></iframe>' : `<div class="theme-phone-panel"><div class="theme-phone-select">▤　Selecione uma configuração　⌄</div><div class="theme-phone-field">Usuário</div><div class="theme-phone-field">Senha　　◉</div><button type="button">Conectar</button><div class="theme-phone-status-card">Status da conexão</div></div>`}</div><div class="theme-phone-home"></div></div>`;
+    return `<div class="theme-phone" style="--theme-phone-bg:${bg};--theme-phone-card:${card};--theme-phone-button:${button};--theme-phone-text:${text}"><div class="theme-phone-notch"></div><div class="theme-phone-status"><span>9:41</span><span>● ● ▰</span></div><div class="theme-phone-content">${logo}<div class="theme-phone-brand">LumeX</div>${hasHtml ? '<iframe class="theme-phone-webview-frame" title="Prévia HTML do tema" sandbox=""></iframe>' : `<div class="theme-phone-panel"><div class="theme-phone-select">▤　Selecione uma configuração　⌄</div><div class="theme-phone-field">${t("Usuário")}</div><div class="theme-phone-field">Senha　　◉</div><button type="button">Conectar</button><div class="theme-phone-status-card">Status da conexão</div></div>`}</div><div class="theme-phone-home"></div></div>`;
   }
 
   function renderAppThemes() {
@@ -1283,10 +1285,10 @@
     $('#count').textContent = `${list.length} de ${appThemes.length} temas`;
     updateDirtyBar();
     if (!list.length) {
-      $('#editor').innerHTML = `<div class="app-config-page"><div class="app-config-intro"><div><span class="app-config-kicker">PERSONALIZAÇÃO</span><h2>Temas do aplicativo</h2><p>Crie layouts visuais, edite o HTML e escolha qual interface será servida ao APK.</p></div><button class="btn primary" type="button" data-theme-new>+ Criar tema</button></div><div class="theme-empty">${esc(q ? 'Nenhum tema corresponde à busca.' : 'Ainda não há temas.')}</div></div>`;
+      $('#editor').innerHTML = `<div class="app-config-page"><div class="app-config-intro"><div><span class="app-config-kicker">${t("PERSONALIZAÇÃO")}</span><h2>${t("Temas do aplicativo")}</h2><p>${t("Crie layouts visuais, edite o HTML e escolha qual interface será servida ao APK.")}</p></div><button class="btn primary" type="button" data-theme-new>${t("+ Criar tema")}</button></div><div class="theme-empty">${esc(q ? 'Nenhum tema corresponde à busca.' : 'Ainda não há temas.')}</div></div>`;
       return;
     }
-    $('#editor').innerHTML = `<div class="app-config-page"><div class="app-config-intro"><div><span class="app-config-kicker">PERSONALIZAÇÃO · APP CONFIG</span><h2>Temas do aplicativo</h2><p>Gerencie os layouts do app. Edite um tema, confira a prévia e ative o que será entregue ao APK.</p></div><div class="theme-gallery-top-actions"><button class="btn ghost" type="button" data-theme-build>▣ Gerar APK</button><button class="btn primary" type="button" data-theme-new>+ Criar tema</button></div></div><div class="theme-gallery">${list.map((theme) => `<article class="theme-card ${theme.active ? 'is-active' : ''}"><header class="theme-card-head"><div><h3>${esc(theme.name)}</h3><code>${esc(theme.id)}</code></div>${theme.active ? '<span class="theme-active-badge">ATIVO NO APK</span>' : ''}</header><div class="theme-card-preview">${themePhone(theme)}</div><footer class="theme-card-actions"><button class="theme-icon-action" type="button" data-theme-action="edit" data-theme-id="${esc(theme.id)}" title="Editar configurações" aria-label="Editar configurações">✎</button><button class="theme-icon-action" type="button" data-theme-action="preview" data-theme-id="${esc(theme.id)}" title="Pré-visualizar no celular" aria-label="Pré-visualizar">▣</button><button class="theme-icon-action" type="button" data-theme-action="html" data-theme-id="${esc(theme.id)}" title="Editar layout HTML" aria-label="Editar HTML">‹›</button>${theme.active ? '<span class="theme-icon-action is-active-icon" title="Tema ativo no APK" aria-label="Ativo">✓</span>' : `<button class="theme-icon-action" type="button" data-theme-action="activate" data-theme-id="${esc(theme.id)}" title="Ativar no APK" aria-label="Ativar">✓</button>`}<button class="theme-icon-action" type="button" data-theme-action="export" data-theme-id="${esc(theme.id)}" title="Exportar tema" aria-label="Exportar">⇧</button><button class="theme-icon-action danger" type="button" data-theme-action="delete" data-theme-id="${esc(theme.id)}" title="Excluir tema" aria-label="Excluir" ${theme.active ? 'disabled' : ''}>▤</button><button class="mini-btn theme-more-action" type="button" data-theme-action="duplicate" data-theme-id="${esc(theme.id)}">Duplicar</button><button class="mini-btn theme-more-action" type="button" data-theme-action="rename" data-theme-id="${esc(theme.id)}">Renomear</button></footer></article>`).join('')}</div></div>`;
+    $('#editor').innerHTML = `<div class="app-config-page"><div class="app-config-intro"><div><span class="app-config-kicker">${t("PERSONALIZAÇÃO · APP CONFIG")}</span><h2>${t("Temas do aplicativo")}</h2><p>${t("Gerencie os layouts do app. Edite um tema, confira a prévia e ative o que será entregue ao APK.")}</p></div><div class="theme-gallery-top-actions"><button class="btn ghost" type="button" data-theme-build>▣ Gerar APK</button><button class="btn primary" type="button" data-theme-new>${t("+ Criar tema")}</button></div></div><div class="theme-gallery">${list.map((theme) => `<article class="theme-card ${theme.active ? 'is-active' : ''}"><header class="theme-card-head"><div><h3>${esc(theme.name)}</h3><code>${esc(theme.id)}</code></div>${theme.active ? '<span class="theme-active-badge">ATIVO NO APK</span>' : ''}</header><div class="theme-card-preview">${themePhone(theme)}</div><footer class="theme-card-actions"><button class="theme-icon-action" type="button" data-theme-action="edit" data-theme-id="${esc(theme.id)}" title="Editar configurações" aria-label="Editar configurações">✎</button><button class="theme-icon-action" type="button" data-theme-action="preview" data-theme-id="${esc(theme.id)}" title="Pré-visualizar no celular" aria-label="Pré-visualizar">▣</button><button class="theme-icon-action" type="button" data-theme-action="html" data-theme-id="${esc(theme.id)}" title="Editar layout HTML" aria-label="Editar HTML">‹›</button>${theme.active ? '<span class="theme-icon-action is-active-icon" title="Tema ativo no APK" aria-label="Ativo">✓</span>' : `<button class="theme-icon-action" type="button" data-theme-action="activate" data-theme-id="${esc(theme.id)}" title="Ativar no APK" aria-label="${esc(t("Ativar"))}">✓</button>`}<button class="theme-icon-action" type="button" data-theme-action="export" data-theme-id="${esc(theme.id)}" title="Exportar tema" aria-label="${esc(t("Exportar"))}">⇧</button><button class="theme-icon-action danger" type="button" data-theme-action="delete" data-theme-id="${esc(theme.id)}" title="Excluir tema" aria-label="Excluir" ${theme.active ? 'disabled' : ''}>▤</button><button class="mini-btn theme-more-action" type="button" data-theme-action="duplicate" data-theme-id="${esc(theme.id)}">${t("Duplicar")}</button><button class="mini-btn theme-more-action" type="button" data-theme-action="rename" data-theme-id="${esc(theme.id)}">${t("Renomear")}</button></footer></article>`).join('')}</div></div>`;
     $('#editor').querySelectorAll('.theme-card').forEach((card) => {
       const id = card.querySelector('[data-theme-id]')?.dataset.themeId;
       const theme = list.find((item) => String(item.id) === String(id));
@@ -1298,7 +1300,7 @@
   function updateAppThemeToolbar() {
     const editing = !!editingThemeId;
     $('#add').classList.toggle('hidden', editing);
-    $('#add').textContent = '+ Criar tema';
+    $('#add').textContent = t("+ Criar tema");
     $('#save').classList.add('hidden');
     $('#import').classList.toggle('hidden', editing);
     $('#export').classList.toggle('hidden', editing);
@@ -1316,7 +1318,7 @@
       const theme = await api(`/api/app-themes/${encodeURIComponent(id)}`);
       const host = document.createElement('div');
       host.className = 'theme-preview-overlay';
-      host.innerHTML = `<section class="theme-preview-dialog"><header><strong>${esc(theme.name)}</strong><button class="icon-btn" type="button" aria-label="Fechar">✕</button></header><div class="theme-preview-stage">${themePhone(theme)}</div></section>`;
+      host.innerHTML = `<section class="theme-preview-dialog"><header><strong>${esc(theme.name)}</strong><button class="icon-btn" type="button" aria-label="${esc(t("Fechar"))}">✕</button></header><div class="theme-preview-stage">${themePhone(theme)}</div></section>`;
       const frame = host.querySelector('.theme-phone-webview-frame');
       if (frame) frame.srcdoc = themeLayoutHtml(theme);
       host.addEventListener('click', (ev) => { if (ev.target === host || ev.target.closest('button')) host.remove(); });
@@ -1430,7 +1432,7 @@
     const key = 'value';
     if (row.name === 'APP_HOME_URL' || row.name === 'APP_TERMS_URL') {
       const hint = row.name === 'APP_HOME_URL' ? homeUrlHint : homeUrlHint + '/termos';
-      return `<label><input class="app-value-input" type="url" data-key="value" data-kind="string" aria-label="${esc(appConfigLabel(row))}" placeholder="${esc(hint)}" value="${esc(value || '')}"><small>Opcional. Deixe vazio para ocultar no tema padrão.</small></label>`;
+      return `<label><input class="app-value-input" type="url" data-key="value" data-kind="string" aria-label="${esc(appConfigLabel(row))}" placeholder="${esc(hint)}" value="${esc(value || '')}"><small>${t("Opcional. Deixe vazio para ocultar no tema padrão.")}</small></label>`;
     }
     if (type === 'BOOLEAN' || typeof value === 'boolean') {
       return `<label class="app-toggle"><input type="checkbox" data-key="${key}" data-kind="bool" ${value ? 'checked' : ''}><span class="app-toggle-track"></span><span class="app-toggle-label">${value ? 'Ativado' : 'Desativado'}</span></label>`;
@@ -1440,7 +1442,7 @@
       return `<div class="app-color-control"><input class="app-color-picker" type="color" aria-label="Selecionar cor" data-key="${key}" data-kind="color" value="${esc(color)}"><input class="app-value-input" type="text" aria-label="Valor hexadecimal da cor" data-key="${key}" data-kind="color" value="${esc(fmt(value))}" spellcheck="false"><span class="app-type">COR</span></div>`;
     }
     if (type === 'INTEGER' || typeof value === 'number') {
-      return `<div class="app-value-control"><input class="app-value-input" type="number" data-key="${key}" data-kind="number" value="${esc(fmt(value))}"><span class="app-type">NÚMERO</span></div>`;
+      return `<div class="app-value-control"><input class="app-value-input" type="number" data-key="${key}" data-kind="number" value="${esc(fmt(value))}"><span class="app-type">${t("NÚMERO")}</span></div>`;
     }
     if (type === 'SELECT' && value && typeof value === 'object' && Array.isArray(value.options)) {
       return `<select class="app-value-input app-select-input" data-key="${key}" data-kind="select">${value.options.map((option) => `<option value="${esc(option.value)}" ${String(option.value) === String(value.selected) ? 'selected' : ''}>${esc(option.label ?? option.value)}</option>`).join('')}</select>`;
@@ -1451,7 +1453,7 @@
       return `<div class="app-image-control"><input class="app-value-input" type="url" data-key="${key}" data-kind="string" value="${esc(fmt(value))}" placeholder="https://..." aria-label="URL da imagem">${src ? `<img src="${esc(src)}" alt="Prévia da imagem">` : '<small>Informe uma URL de imagem hospedada para visualizar.</small>'}</div>`;
     }
     if (type === 'HTML') {
-      return `<div class="app-html-control"><textarea class="app-value-input app-value-area" data-key="${key}" data-kind="string" rows="3" aria-label="Conteúdo HTML">${esc(fmt(value))}</textarea><div class="app-html-actions"><button class="mini-btn" type="button" data-html-action="edit" data-idx="${idx}">‹› Editar HTML</button><button class="mini-btn" type="button" data-html-action="preview" data-idx="${idx}">Visualizar</button><button class="mini-btn" type="button" data-html-action="import" data-idx="${idx}">Importar</button><button class="mini-btn" type="button" data-html-action="clear" data-idx="${idx}">Limpar</button><input class="hidden" type="file" accept=".html,.htm,text/html" data-html-import="${idx}"></div></div>`;
+      return `<div class="app-html-control"><textarea class="app-value-input app-value-area" data-key="${key}" data-kind="string" rows="3" aria-label="Conteúdo HTML">${esc(fmt(value))}</textarea><div class="app-html-actions"><button class="mini-btn" type="button" data-html-action="edit" data-idx="${idx}">‹› Editar HTML</button><button class="mini-btn" type="button" data-html-action="preview" data-idx="${idx}">${t("Visualizar")}</button><button class="mini-btn" type="button" data-html-action="import" data-idx="${idx}">${t("Importar")}</button><button class="mini-btn" type="button" data-html-action="clear" data-idx="${idx}">${t("Limpar")}</button><input class="hidden" type="file" accept=".html,.htm,text/html" data-html-import="${idx}"></div></div>`;
     }
     if (type === 'TEXT' || (typeof value === 'string' && value.length > 90)) {
       return `<textarea class="app-value-input app-value-area" data-key="${key}" data-kind="string" rows="3">${esc(fmt(value))}</textarea>`;
@@ -1472,13 +1474,13 @@
     }
 
     $('#editor').innerHTML = `<div class="theme-config-overlay"><section class="theme-config-dialog" role="dialog" aria-modal="true" aria-labelledby="themeConfigTitle">
-      <header class="theme-config-head"><h2 id="themeConfigTitle">Configurações <small>${esc(editingThemeName || 'Tema')}</small></h2><button class="icon-btn" type="button" data-theme-back aria-label="Fechar">✕</button></header>
+      <header class="theme-config-head"><h2 id="themeConfigTitle">${t("Configurações")} <small>${esc(editingThemeName || 'Tema')}</small></h2><button class="icon-btn" type="button" data-theme-back aria-label="${esc(t("Fechar"))}">✕</button></header>
       <div class="theme-config-body"><div class="app-config-grid">${list.map((row) => {
         const idx = rows.indexOf(row);
         const type = String(row.type || '').toUpperCase();
         return `<article class="card app-config-option" data-idx="${idx}"><div class="app-option-head"><div class="app-option-title"><h4>${esc(appConfigLabel(row))}</h4></div>${type === 'COLOR' ? `<span class="app-color-preview" style="--preview:${/^#[0-9a-f]{6}$/i.test(String(row.value || '')) ? esc(row.value) : '#202123'}"></span>` : ''}</div><div class="app-fields">${appConfigControl(row, idx)}</div></article>`;
       }).join('')}</div></div>
-      <footer class="theme-config-foot"><button class="btn ghost" type="button" data-theme-back>Sair</button><button class="btn success" type="button" data-theme-save>Salvar</button></footer>
+      <footer class="theme-config-foot"><button class="btn ghost" type="button" data-theme-back>${t("Sair")}</button><button class="btn success" type="button" data-theme-save>${t("Salvar")}</button></footer>
     </section></div>`;
     $('#editor').querySelectorAll('.app-color-picker').forEach((picker) => {
       picker.addEventListener('input', () => {
@@ -1491,7 +1493,7 @@
     $('#editor').querySelectorAll('.app-toggle input').forEach((toggle) => {
       toggle.addEventListener('change', () => {
         const label = toggle.closest('.app-toggle').querySelector('.app-toggle-label');
-        if (label) label.textContent = toggle.checked ? 'Ativado' : 'Desativado';
+        if (label) label.textContent = toggle.checked ? t("Ativado") : t("Desativado");
       });
     });
     $('#editor').querySelectorAll('.app-image-control input').forEach((input) => {
@@ -1520,7 +1522,7 @@
     const host = document.createElement('div');
     host.id = 'htmlConfigModal';
     host.className = 'html-config-overlay';
-    host.innerHTML = `<section class="html-config-dialog" role="dialog" aria-modal="true" aria-labelledby="htmlConfigTitle"><header class="html-config-head"><div><span>APLICATIVO · HTML</span><h2 id="htmlConfigTitle">${esc(appConfigLabel(row))}</h2><code>${esc(row.name || '')}</code></div><button class="icon-btn" type="button" data-html-close aria-label="Fechar">✕</button></header><div class="html-config-body"><div class="html-code-pane ${previewOnly ? 'preview-only' : ''}"><label for="htmlConfigSource">Código HTML</label><textarea id="htmlConfigSource" spellcheck="false" ${previewOnly ? 'readonly' : ''}>${esc(fmt(row.value))}</textarea></div><div class="html-preview-pane"><div class="html-preview-title">PRÉ-VISUALIZAÇÃO</div><iframe title="Pré-visualização segura de HTML" sandbox=""></iframe></div></div><footer class="html-config-foot"><div class="html-config-tools">${previewOnly ? '' : '<button class="btn ghost" type="button" data-html-empty>Limpar</button><button class="btn ghost" type="button" data-html-file>Importar HTML</button><input class="hidden" type="file" accept=".html,.htm,text/html" data-html-file-input>'}</div><div class="html-config-actions"><button class="btn ghost" type="button" data-html-close>Fechar</button>${previewOnly ? '' : '<button class="btn primary" type="button" data-html-apply>Aplicar</button>'}</div></footer></section>`;
+    host.innerHTML = `<section class="html-config-dialog" role="dialog" aria-modal="true" aria-labelledby="htmlConfigTitle"><header class="html-config-head"><div><span>APLICATIVO · HTML</span><h2 id="htmlConfigTitle">${esc(appConfigLabel(row))}</h2><code>${esc(row.name || '')}</code></div><button class="icon-btn" type="button" data-html-close aria-label="${esc(t("Fechar"))}">✕</button></header><div class="html-config-body"><div class="html-code-pane ${previewOnly ? 'preview-only' : ''}"><label for="htmlConfigSource">${t("Código HTML")}</label><textarea id="htmlConfigSource" spellcheck="false" ${previewOnly ? 'readonly' : ''}>${esc(fmt(row.value))}</textarea></div><div class="html-preview-pane"><div class="html-preview-title">${t("PRÉ-VISUALIZAÇÃO")}</div><iframe title="Pré-visualização segura de HTML" sandbox=""></iframe></div></div><footer class="html-config-foot"><div class="html-config-tools">${previewOnly ? '' : '<button class="btn ghost" type="button" data-html-empty>Limpar</button><button class="btn ghost" type="button" data-html-file>Importar HTML</button><input class="hidden" type="file" accept=".html,.htm,text/html" data-html-file-input>'}</div><div class="html-config-actions"><button class="btn ghost" type="button" data-html-close>${t("Fechar")}</button>${previewOnly ? '' : '<button class="btn primary" type="button" data-html-apply>Aplicar</button>'}</div></footer></section>`;
     document.body.appendChild(host);
     const source = $('#htmlConfigSource', host);
     const frame = $('iframe', host);
@@ -1643,18 +1645,18 @@
     $('#connFilterCount').textContent = filters || '';
     const count = visible.filter((row) => connectionSelection.has(row)).length;
     const root = $('#editor');
-    root.innerHTML = `<section class="connection-list-frame" aria-label="Lista de configurações">
-      <h2>Lista de configurações <span class="chip">${visible.length}</span></h2>
+    root.innerHTML = `<section class="connection-list-frame" aria-label="${esc(t("Lista de configurações"))}">
+      <h2>${t("Lista de configurações")} <span class="chip">${visible.length}</span></h2>
       ${!visible.length ? (rows.length
         ? emptyState('Nada encontrado', 'Ajuste a pesquisa ou os filtros.', false)
         : emptyState('Nenhuma conexão', 'Adicione a primeira configuração para entregá-la ao aplicativo.')) : `
         <div class="category-toolbar">
           <label><input type="checkbox" data-conn-select-all ${count === visible.length ? 'checked' : ''}>
-            <span>Selecionar tudo <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
+            <span>${t("Selecionar tudo")} <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
           <div class="category-bulk" ${count ? '' : 'hidden'}>
             <small>${count} ${count === 1 ? 'selecionada' : 'selecionadas'}</small>
-            <button class="btn ghost" type="button" data-conn-action="activate">Ativar</button>
-            <button class="btn ghost" type="button" data-conn-action="deactivate">Desativar</button>
+            <button class="btn ghost" type="button" data-conn-action="activate">${t("Ativar")}</button>
+            <button class="btn ghost" type="button" data-conn-action="deactivate">${t("Desativar")}</button>
           </div>
         </div>
         <div class="category-list">${visible.map((row) => {
@@ -1682,7 +1684,7 @@
               <div class="category-card-actions">
                 <button class="icon-btn" type="button" data-edit="${idx}" title="Editar" aria-label="Editar ${esc(name)}">${ICON_EDIT}</button>
                 <button class="icon-btn" type="button" data-conn-action="preview" title="Prévia" aria-label="Prévia de ${esc(name)}">${connIcon('phone')}</button>
-                <button class="icon-btn" type="button" data-conn-action="duplicate" title="Duplicar" aria-label="Duplicar ${esc(name)}">${connIcon('copy')}</button>
+                <button class="icon-btn" type="button" data-conn-action="duplicate" title="${esc(t("Duplicar"))}" aria-label="Duplicar ${esc(name)}">${connIcon('copy')}</button>
                 <button class="icon-btn danger" type="button" data-del="${idx}" title="Excluir" aria-label="Excluir ${esc(name)}">${ICON_TRASH}</button>
               </div>
             </div>
@@ -1706,10 +1708,10 @@
       const dialog = $('#connectionPreview');
       const cat = categoryOf(row);
       dialog.innerHTML = `<form method="dialog" class="category-form">
-        <div class="modal-head"><div class="modal-title"><h2 id="connectionPreviewTitle">Prévia da conexão</h2><small>Resumo sem credenciais ou conteúdo privado do túnel.</small></div></div>
+        <div class="modal-head"><div class="modal-title"><h2 id="connectionPreviewTitle">${t("Prévia da conexão")}</h2><small>${t("Resumo sem credenciais ou conteúdo privado do túnel.")}</small></div></div>
         <div class="modal-body"><h3>${esc(row.name || 'Sem nome')}</h3>
           <p>${esc([cat.name, modeLabel(connMode(row)), connActive(row) ? 'Ativa' : 'Inativa'].filter(Boolean).join(' · '))}</p>${connDetailsHtml(row)}</div>
-        <div class="modal-foot"><button class="btn primary" autofocus>Fechar</button></div></form>`;
+        <div class="modal-foot"><button class="btn primary" autofocus>${t("Fechar")}</button></div></form>`;
       fitPanelDialog(dialog);
       dialog.showModal();
       return;
@@ -1799,19 +1801,19 @@
 
   function categoryColorHtml(value) {
     return `<div class="category-color wide" data-category-color>
-      <label class="fld"><span>Cor da categoria (hexadecimal opcional)</span>
+      <label class="fld"><span>${t("Cor da categoria (hexadecimal opcional)")}</span>
         <input type="text" data-category-hex value="${esc(fmt(value))}" placeholder="#RRGGBB ou #RRGGBBAA" autocomplete="off" spellcheck="false">
       </label>
       <div class="category-palette">
         <div class="category-sv" aria-hidden="true"><i></i></div>
-        <label class="category-color-range"><span>Matiz</span><input type="range" min="0" max="360" data-color-part="h" class="category-hue"></label>
-        <label class="category-color-range"><span>Opacidade</span><input type="range" min="0" max="255" data-color-part="a" class="category-alpha"></label>
+        <label class="category-color-range"><span>${t("Matiz")}</span><input type="range" min="0" max="360" data-color-part="h" class="category-hue"></label>
+        <label class="category-color-range"><span>${t("Opacidade")}</span><input type="range" min="0" max="255" data-color-part="a" class="category-alpha"></label>
         <div class="category-swatches" role="group" aria-label="Cores prontas">
           ${CATEGORY_COLORS.map(([name, color]) => `<button type="button" title="${name}" aria-label="${name}" data-color-preset="${color}" style="--swatch:${color}"></button>`).join('')}
         </div>
-        <details class="category-color-fine"><summary>Ajuste fino da cor</summary>
-          <label class="category-color-range"><span>Saturação</span><input type="range" min="0" max="100" data-color-part="s"></label>
-          <label class="category-color-range"><span>Brilho</span><input type="range" min="0" max="100" data-color-part="v"></label>
+        <details class="category-color-fine"><summary>${t("Ajuste fino da cor")}</summary>
+          <label class="category-color-range"><span>${t("Saturação")}</span><input type="range" min="0" max="100" data-color-part="s"></label>
+          <label class="category-color-range"><span>${t("Brilho")}</span><input type="range" min="0" max="100" data-color-part="v"></label>
         </details>
       </div>
     </div>`;
@@ -1919,11 +1921,11 @@
     const title = moveDisabled ? 'Limpe o filtro para alterar a ordem' : 'Alterar ordem';
     root.innerHTML = frame + `<div class="category-toolbar">
       <label><input type="checkbox" data-category-select-all ${checked ? 'checked' : ''} ${disabled}>
-        <span>Selecionar tudo <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
+        <span>${t("Selecionar tudo")} <small>${visible.length} ${visible.length === 1 ? 'item' : 'itens'}</small></span></label>
       <div class="category-bulk" ${count ? '' : 'hidden'}>
         <small>${count} ${count === 1 ? 'selecionada' : 'selecionadas'}</small>
-        <button class="btn ghost" type="button" data-category-action="activate" ${disabled}>Ativar</button>
-        <button class="btn ghost" type="button" data-category-action="deactivate" ${disabled}>Desativar</button>
+        <button class="btn ghost" type="button" data-category-action="activate" ${disabled}>${t("Ativar")}</button>
+        <button class="btn ghost" type="button" data-category-action="deactivate" ${disabled}>${t("Desativar")}</button>
       </div>
     </div><div class="category-list">${visible.map((row) => {
       const idx = categoryIdx(row), index = orders.get(row), position = categoryOrder(row);
@@ -1939,14 +1941,14 @@
         </div>
         <div class="category-preview"><span class="category-color-chip" aria-hidden="true"></span><code>${esc(color || 'Sem cor definida')}</code></div>
         <div class="category-card-foot">
-          <div class="category-rank" role="group" aria-label="Ordem" title="${title}">
+          <div class="category-rank" role="group" aria-label="${esc(t("Ordem"))}" title="${title}">
             <button type="button" class="icon-btn" aria-label="Subir ${esc(name)}" data-category-action="up" ${moveDisabled || index === 0 ? 'disabled' : disabled}>↑</button>
             <span>${position === Number.MAX_SAFE_INTEGER ? index + 1 : position}</span>
             <button type="button" class="icon-btn" aria-label="Descer ${esc(name)}" data-category-action="down" ${moveDisabled || index === ordered.length - 1 ? 'disabled' : disabled}>↓</button>
           </div>
           <div class="category-card-actions">
-            <button class="icon-btn" type="button" data-category-action="edit" title="Editar" aria-label="Editar ${esc(name)}" ${disabled}>${ICON_EDIT}</button>
-            <button class="icon-btn danger" type="button" data-category-action="remove" title="Excluir" aria-label="Excluir ${esc(name)}" ${disabled}>${ICON_TRASH}</button>
+            <button class="icon-btn" type="button" data-category-action="edit" title="${esc(t("Editar"))}" aria-label="Editar ${esc(name)}" ${disabled}>${ICON_EDIT}</button>
+            <button class="icon-btn danger" type="button" data-category-action="remove" title="${esc(t("Excluir"))}" aria-label="Excluir ${esc(name)}" ${disabled}>${ICON_TRASH}</button>
           </div>
         </div>
       </article>`;
@@ -2030,23 +2032,23 @@
     dialog.innerHTML = `<form class="category-form">
       <div class="modal-head">
         <div class="modal-title"><h2 id="categoryDialogTitle" tabindex="-1" autofocus>${title}</h2>
-          <small>Defina nome, ordem, status e cor.</small></div>
-        <button class="icon-btn" type="button" data-category-close aria-label="Fechar">✕</button>
+          <small>${t("Defina nome, ordem, status e cor.")}</small></div>
+        <button class="icon-btn" type="button" data-category-close aria-label="${esc(t("Fechar"))}">✕</button>
       </div>
       <div class="modal-body">
         <div class="category-form-grid">
-          <label class="fld"><span>Nome</span><input name="name" type="text" required placeholder="Ex.: Premium" value="${esc(row?.name ?? '')}"></label>
-          <label class="fld"><span>Ordem</span><input name="order" type="number" required min="1" max="9007199254740990" step="1" value="${order}"></label>
-          <label class="fld wide"><span>Status</span><select name="status">
-            <option value="ACTIVE" ${isNew || categoryActive(row) ? 'selected' : ''}>Ativo</option>
-            <option value="INACTIVE" ${!isNew && !categoryActive(row) ? 'selected' : ''}>Inativo</option>
+          <label class="fld"><span>${t("Nome")}</span><input name="name" type="text" required placeholder="Ex.: Premium" value="${esc(row?.name ?? '')}"></label>
+          <label class="fld"><span>${t("Ordem")}</span><input name="order" type="number" required min="1" max="9007199254740990" step="1" value="${order}"></label>
+          <label class="fld wide"><span>${t("Status")}</span><select name="status">
+            <option value="ACTIVE" ${isNew || categoryActive(row) ? 'selected' : ''}>${t("Ativo")}</option>
+            <option value="INACTIVE" ${!isNew && !categoryActive(row) ? 'selected' : ''}>${t("Inativo")}</option>
           </select></label>
           ${categoryColorHtml(color)}
         </div>
       </div>
       <p class="form-error category-error hidden" role="alert" tabindex="-1"></p>
       <div class="modal-foot">
-        <button class="btn ghost" type="button" data-category-close>Cancelar</button>
+        <button class="btn ghost" type="button" data-category-close>${t("Cancelar")}</button>
         <button class="btn primary" type="submit">${isNew ? 'Criar categoria' : 'Salvar categoria'}</button>
       </div>
     </form>`;
@@ -2184,7 +2186,7 @@
       }
       const body = { data: rows };
       if (!rows.length) {
-        if (!confirm('Você removeu todos os itens. Confirma apagar tudo?')) return false;
+        if (!confirm(t('Você removeu todos os itens. Confirma apagar tudo?'))) return false;
         body.force = true;
       }
       const r = await api(`/api/${current}`, {
@@ -2336,7 +2338,7 @@
     if(f.k==='icon')return `<div class="fld wide">
       <label for="f_icon">${esc(f.l)}</label>
       <input type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="f_icon" data-k="icon" value="${esc(v??'')}" placeholder="https://exemplo.com/br.png" aria-describedby="lxIconHelp lxIconStatus">
-      <small id="lxIconHelp">Use um PNG público via HTTPS. Recomendado 128 × 128 px, máximo 2048 × 2048 px. A imagem será carregada pelo celular.</small>
+      <small id="lxIconHelp">${t("Use um PNG público via HTTPS. Recomendado 128 × 128 px, máximo 2048 × 2048 px. A imagem será carregada pelo celular.")}</small>
       <div style="display:flex;gap:10px;align-items:center"><span id="lxIconPreview"></span><small role="status" id="lxIconStatus"></small></div>
     </div>`;
     let ft = f.t;
@@ -2425,14 +2427,14 @@
         <div class="fld-head">
           <span>${esc(f.l)}</span>
           <div class="mini-actions">
-            <button class="mini-btn" type="button" data-cdn-all>Selecionar todos</button>
-            <button class="mini-btn" type="button" data-cdn-none>Limpar</button>
+            <button class="mini-btn" type="button" data-cdn-all>${t("Selecionar todos")}</button>
+            <button class="mini-btn" type="button" data-cdn-none>${t("Limpar")}</button>
           </div>
         </div>
         <div class="cdn-box">
           ${opts ? `<div class="cdn-options">${opts}</div>` : '<p class="muted">Nenhum endpoint cadastrado. Cadastre na aba Endpoints ou digite abaixo.</p>'}
           <label class="cdn-extra">
-            <span>Outros endpoints (um por linha, host:porta)</span>
+            <span>${t("Outros endpoints (um por linha, host:porta)")}</span>
             <textarea data-cdn-extra rows="2" placeholder="exemplo.com:443">${esc(extras.join('\n'))}</textarea>
           </label>
         </div>
@@ -2480,7 +2482,7 @@
           return true;
         });
         if (!visible.length) return '';
-        if(label==='MasterDNS avançado')return `<details class="fld wide"><summary>MasterDNS avançado</summary><p>O motor testa o MTU automaticamente. Deixe os limites vazios para manter os padrões.</p><div class="form-grid">${visible.map(f=>fieldHtml(c,f)).join('')}</div></details>`;
+        if(label==='MasterDNS avançado')return `<details class="fld wide"><summary>${t("MasterDNS avançado")}</summary><p>${t("O motor testa o MTU automaticamente. Deixe os limites vazios para manter os padrões.")}</p><div class="form-grid">${visible.map(f=>fieldHtml(c,f)).join('')}</div></details>`;
         return `<fieldset>
           <legend>${esc(label)}</legend>
           <div class="form-grid">${visible.map((f) => fieldHtml(c, f)).join('')}</div>
@@ -2500,14 +2502,14 @@
     <section class="modal-box connection-dialog" role="dialog" aria-modal="true" aria-labelledby="connectionTitle">
       <div class="modal-head">
         <div class="modal-title">
-          <h2 id="connectionTitle">Configuração</h2>
+          <h2 id="connectionTitle">${t("Configuração")}</h2>
           <small>${editorIsNew ? 'Cadastre uma nova conexão.' : 'Edite os dados desta conexão.'}</small>
         </div>
-        <button class="icon-btn" id="mClose" type="button" aria-label="Fechar">✕</button>
+        <button class="icon-btn" id="mClose" type="button" aria-label="${esc(t("Fechar"))}">✕</button>
       </div>
       <div class="modal-body">
         <div class="mode-picker">
-          <span class="mode-label" id="modeLabel">Modo de conexão</span>
+          <span class="mode-label" id="modeLabel">${t("Modo de conexão")}</span>
           <button class="mode-trigger" id="fMode" type="button" aria-haspopup="listbox"
             aria-expanded="false" aria-controls="modeOptions" aria-labelledby="modeLabel modeCurrent">
             <span id="modeCurrent">${esc(modeLabel)}</span><span class="mode-arrow" aria-hidden="true"></span>
@@ -2518,8 +2520,8 @@
         ${body || '<p class="muted">Nenhum campo disponível para este modo.</p>'}
       </div>
       <div class="modal-foot">
-        <button class="btn ghost" id="mCancel" type="button">Fechar</button>
-        <button class="btn primary" id="mSave" type="button">Salvar</button>
+        <button class="btn ghost" id="mCancel" type="button">${t("Fechar")}</button>
+        <button class="btn primary" id="mSave" type="button">${t("Salvar")}</button>
       </div>
     </section>`;
     $('#modal').classList.remove('hidden');
@@ -2886,7 +2888,7 @@
 
   async function restore() {
     if (current === 'logs' || current === 'build' || (current === 'categories' && categoryBusy)) return;
-    if (!confirm('Restaurar o backup (.bak) do arquivo atual?')) return;
+    if (!confirm(t('Restaurar o backup (.bak) do arquivo atual?'))) return;
     const loadToken = buildWatchToken;
     try {
       const r = await api(`/api/${current}/restore`, { method: 'POST', headers: revisionHeaders(loadedRevision) });
@@ -2912,7 +2914,7 @@
         ? 'Senha personalizada ativa. Informe a senha atual para trocá-la.'
         : 'O painel está usando a senha padrão do servidor. Defina uma senha própria.';
     } catch (_) {
-      $('#passHint').textContent = 'Informe a senha atual para definir uma nova senha.';
+      $('#passHint').textContent = t('Informe a senha atual para definir uma nova senha.');
     }
   }
 
@@ -2938,7 +2940,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ current: atual, newPassword: nova }),
       });
-      toast('Senha alterada com sucesso.', 'ok');
+      toast(t('Senha alterada com sucesso.'), 'ok');
       closePasswordModal();
     } catch (e) {
       fail(e.message);
@@ -2949,11 +2951,11 @@
     if (current === 'categories' && categoryBusy) return;
     if (current === 'categories' || file === 'categories') categorySelection.clear();
     if (current === 'app_configs' && editingThemeId) {
-      if (dirty && !confirm('Descartar as alterações não salvas deste tema?')) return;
+      if (dirty && !confirm(t('Descartar as alterações não salvas deste tema?'))) return;
       editingThemeId = null;
       dirty = false;
     } else if (file !== current && dirty) {
-      if (!confirm('Existem alterações não salvas nesta aba. Descartar?')) return;
+      if (!confirm(t('Existem alterações não salvas nesta aba. Descartar?'))) return;
       dirty = false;
     }
     if (file !== 'app_configs') editingThemeId = null;
@@ -2970,8 +2972,8 @@
     $('#connFilters').open = false;
     $('#connActions').open = false;
     $$('#tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.file === file));
-    $('#pageTitle').textContent = TITLES[file] || file;
-    $('#pageSub').textContent = SUBTITLES[file] || '';
+    $('#pageTitle').textContent = t(TITLES[file] || file);
+    $('#pageSub').textContent = t(SUBTITLES[file] || '');
     $('#search').value = '';
     const isLogs = file === 'logs';
     const isBuild = file === 'build';
@@ -2986,9 +2988,9 @@
     const isThemeList = isThemes && !editingThemeId;
     $('#export').classList.toggle('hidden', !(isConfigs || isThemes));
     $('#import').classList.toggle('hidden', !(isConfigs || isThemeList || file === 'texts'));
-    $('#import').textContent = file === 'texts' ? 'Importar JSON' : 'Importar';
+    $('#import').textContent = t(file === 'texts' ? 'Importar JSON' : 'Importar');
     $('#add').classList.toggle('hidden', isReadonly || (isThemes && !isThemeList));
-    $('#add').textContent = file === 'categories' ? '+ Nova categoria' : isThemeList ? '+ Criar tema' : isConfigs ? '+ Adicionar' : '+ Novo';
+    $('#add').textContent = t(file === 'categories' ? '+ Nova categoria' : isThemeList ? '+ Criar tema' : isConfigs ? '+ Adicionar' : '+ Novo');
     $('#save').classList.toggle('hidden', isReadonly || isThemeList || file === 'categories');
     $('#save').innerHTML = isThemes && editingThemeId ? 'Salvar tema' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg> Salvar';
     $('#restore').classList.toggle('hidden', isReadonly || isThemes);
@@ -3072,7 +3074,7 @@
     );
 
     $('#logout').addEventListener('click', async () => {
-      if (dirty && !confirm('Sair e descartar alterações não salvas?')) return;
+      if (dirty && !confirm(t('Sair e descartar alterações não salvas?'))) return;
       try {
         await api('/api/auth/logout', { method: 'POST' });
         dirty = false;
@@ -3104,7 +3106,7 @@
     });
     $('#add').addEventListener('click', add);
     $('#reload').addEventListener('click', () => {
-      if (!dirty || confirm('Descartar as alterações locais e carregar a versão do servidor?')) load();
+      if (!dirty || confirm(t('Descartar as alterações locais e carregar a versão do servidor?'))) load();
     });
     $('#restore').addEventListener('click', restore);
     $('#search').addEventListener('input', render);
@@ -3154,7 +3156,7 @@
       if (ev.target.closest('[data-theme-build]')) { selectTab('build'); return; }
       if (ev.target.closest('[data-theme-new]')) { createAppTheme(); return; }
       if (ev.target.closest('[data-theme-back]')) {
-        if (dirty && !confirm('Descartar as alterações não salvas deste tema?')) return;
+        if (dirty && !confirm(t('Descartar as alterações não salvas deste tema?'))) return;
         editingThemeId = null;
         dirty = false;
         updateAppThemeToolbar();
@@ -3172,12 +3174,12 @@
         else if (action === 'duplicate') createAppTheme(id);
         else if (action === 'rename') renameAppTheme(id);
         else if (action === 'export') exportAppTheme(id);
-        else if (action === 'delete' && confirm('Excluir este tema? Essa ação não pode ser desfeita.')) {
+        else if (action === 'delete' && confirm(t('Excluir este tema? Essa ação não pode ser desfeita.'))) {
           Promise.resolve().then(() => api(`/api/app-themes/${encodeURIComponent(id)}`, {
             method: 'DELETE', headers: revisionHeaders(themeListRevision),
           }))
             .then(() => load())
-            .then(() => toast('Tema excluído.', 'ok'))
+            .then(() => toast(t('Tema excluído.'), 'ok'))
             .catch((e) => toast('Erro ao excluir tema: ' + e.message, 'err'));
         }
         return;
@@ -3282,6 +3284,12 @@
     };
     $('#editor').addEventListener('input', onCell);
     $('#editor').addEventListener('change', onCell);
+
+    document.addEventListener('lumex:before-language-change', (e) => {
+      if (!dirty) return;
+      if (!confirm(t('Alterar o idioma e descartar as alterações não salvas?'))) { e.preventDefault(); return; }
+      dirty = false;
+    });
 
     window.addEventListener('beforeunload', (e) => {
       if (dirty) {
