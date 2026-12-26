@@ -396,3 +396,9 @@ senha separada. O controle do painel não instala nem ativa o serviço no VPS e
 não altera as regras de vencimento ou limite.
 Se a consulta não estiver disponível, a VPN permanece funcionando sem mostrar
 o aviso.
+
+## DRAGON DNSST (experimental)
+
+O editor tem um perfil separado para o motor experimental. O SlowDNS (DNSTT) já instalado continua com os mesmos perfis. Cadastre o domínio delegado, o resolvedor IPv4 (porta 53 por padrão), a chave pública DNSTT hexadecimal e, separadamente, o fingerprint SHA256 da chave SSH do servidor. O login SSH fica no app.
+
+O catálogo móvel não publica esse perfil por padrão. A entrega exige simultaneamente um servidor configurado com `DT_DRAGON_DNSST_ENABLED=1`, um perfil válido e ativo e um cliente que anuncie a capacidade `dragon-dnsst`. Só habilite depois de ter um motor de origem licenciada e um cliente compatível validado. Não use a capacidade como autenticação: os perfis publicados continuam públicos e têm a integridade protegida pela assinatura gRPC existente.

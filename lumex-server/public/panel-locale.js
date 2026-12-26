@@ -9,6 +9,10 @@
   } catch (_) {}
   document.documentElement.lang = locale;
   const messages = {
+    "Experimental: use apenas um cliente compatível. A publicação permanece desativada por padrão. Informe separadamente a chave pública DNSTT e o fingerprint SSH.": {"es":"Experimental: use solo un cliente compatible. La publicación está desactivada por defecto. Indique por separado la clave pública DNSTT y la huella SSH.","en":"Experimental: use only a compatible client. Publishing is disabled by default. Enter the DNSTT public key and SSH fingerprint separately."},
+    "Informe um resolvedor IPv4 válido, com porta opcional.": {"es":"Introduzca un resolvedor IPv4 válido, con puerto opcional.","en":"Enter a valid IPv4 resolver, with an optional port."},
+    "Informe um domínio delegado válido.": {"es":"Introduzca un dominio delegado válido.","en":"Enter a valid delegated domain."},
+    "Informe uma chave pública DNSTT válida de 64 hexadecimais.": {"es":"Introduzca una clave pública DNSTT válida de 64 caracteres hexadecimales.","en":"Enter a valid 64-character hexadecimal DNSTT public key."},
     "LumeX · Acesso ao Painel": {"es": "LumeX · Acceso al panel", "en": "LumeX · Panel sign-in"},
     "LumeX · Painel Administrativo": {"es": "LumeX · Panel administrativo", "en": "LumeX · Admin panel"},
     "Painel LumeX": {"es": "Panel LumeX", "en": "LumeX panel"},

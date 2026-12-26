@@ -1,4 +1,6 @@
 const protocols602 = require('./protocols602');
+const dragon = require('./dragon_dnsst');
+const DRAGON_ENABLED = process.env.DT_DRAGON_DNSST_ENABLED === '1';
 const fs = require('fs');
 const path = require('path');
 const { createPublicKey } = require('node:crypto');
@@ -160,6 +162,7 @@ function mobileProfiles(call) {
   const published=readJsonArray('configs').filter(c => {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
+    if (mode === dragon.MODE) return dragon.published(c, capabilities, DRAGON_ENABLED);
     if(mode==='MASTERDNS_SOCKS5'||(mode==='MASTERDNS'&&Number(c.md_cipher||5)!==5))return capabilities.has('lx-master-611');
     if (mode==='SOAR'||mode==='MASTERDNS') return capabilities.has('lx-dns-603');
     if (protocols602.modes.has(mode)) return capabilities.has('lx-protocols-602');
@@ -189,6 +192,7 @@ function normalizeConfigForApp(c) {
     for (const key of ['auth', 'username', 'password']) delete out[key];
   }
   const mode = String(out.mode || out.type || '').trim().toUpperCase();
+  if (mode === dragon.MODE) return dragon.format(out).data ?? null;
   if (protocols602.modes.has(mode)) return protocols602.mobile(out,mode);
   if (mode === 'DNSTT' && typeof out.ssh_fingerprint === 'string') {
     out.ssh_fingerprint = out.ssh_fingerprint.trim();
@@ -212,6 +216,7 @@ function normalizeConfigForApp(c) {
 
 function toApiFormat(c) {
   const mode602=String(c.mode||c.type||'').trim().toUpperCase();
+  if(mode602 === dragon.MODE) return dragon.format(c).data ?? null;
   if(protocols602.modes.has(mode602))return protocols602.mobile(c,mode602);
   const hcrDedicated = ['SSH_HCR_GAME', 'SSH_HCR_FORJADO'].includes(String(c.mode || c.type || '').trim().toUpperCase());
   return {
@@ -603,7 +608,7 @@ app.get('/api/configs/export', (req, res) => {
   try {
     const formato = String(req.query.formato || 'app');
     const list = readJsonArray('configs');
-    res.json(formato === 'api' ? list.map(toApiFormat) : list.map(normalizeConfigForApp));
+    res.json(list.map(formato === 'api' ? toApiFormat : normalizeConfigForApp).filter(row => row !== null));
   } catch (e) { jsonDataError(res, e); }
 });
 

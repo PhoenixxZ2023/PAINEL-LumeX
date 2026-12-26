@@ -2796,7 +2796,7 @@
       }
     }
     if (!collectForm(editorDraft)) return;
-    if (['DNSTT','SLIPSTREAM','VAYDNS','MASTERDNS','SOAR'].includes(String(editorDraft.mode || editorDraft.type || '').toUpperCase())) {
+    if (['DNSTT','DRAGON_DNSST','SLIPSTREAM','VAYDNS','MASTERDNS','SOAR'].includes(String(editorDraft.mode || editorDraft.type || '').toUpperCase())) {
       const fingerprint = String(editorDraft.ssh_fingerprint || '').trim();
       if (!/^SHA256:[A-Za-z0-9+/]{43}$/.test(fingerprint)) {
         toast('Informe o fingerprint SHA256 da chave do servidor SSH.', 'err');
@@ -2804,6 +2804,29 @@
         return;
       }
       editorDraft.ssh_fingerprint = fingerprint;
+    }
+    if (String(editorDraft.mode || editorDraft.type || '').toUpperCase() === 'DRAGON_DNSST') {
+      const raw = String(editorDraft.resolver || '').trim();
+      const resolver = /^((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?::([1-9][0-9]{0,4}))?$/.exec(raw);
+      const domain = String(editorDraft.nameserver || '').trim();
+      const key = String(editorDraft.public_key || '').trim();
+      const invalid = !resolver || resolver[1] === '0.0.0.0' || resolver[1].split('.').some(x => Number(x) > 255 || (x.length > 1 && x[0] === '0')) || Number(resolver[2] || 53) > 65535 ? 'resolver'
+        : domain.length > 253 || !domain.includes('.') || !domain.split('.').every(p => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p)) ? 'nameserver'
+        : !/^[0-9a-f]{64}$/i.test(key) || /^0+$/.test(key) ? 'public_key' : '';
+      if (invalid) {
+        toast(t({
+          resolver: 'Informe um resolvedor IPv4 válido, com porta opcional.',
+          nameserver: 'Informe um domínio delegado válido.',
+          public_key: 'Informe uma chave pública DNSTT válida de 64 hexadecimais.',
+        }[invalid]), 'err');
+        $(`#modal [data-k="${invalid}"]`)?.focus();
+        return;
+      }
+      editorDraft.resolver = raw;
+      editorDraft.nameserver = domain;
+      editorDraft.public_key = key;
+      // SSH credentials are entered in the client, never delivered with this profile.
+      for (const field of ['auth', 'username', 'password', 'uuid']) delete editorDraft[field];
     }
     if (editorIsNew) {
       editorDraft.id = nextConnectionId();

@@ -110,6 +110,10 @@ function validateRows(resource, rows) {
       }
       const mode = String(row.mode || row.type || '').trim().toUpperCase();
       require("./protocols602").validate(row,mode,badField);
+      if (mode === 'DRAGON_DNSST') {
+        const { error } = require('./dragon_dnsst').format(row);
+        if (error) badField(error);
+      }
       // Legacy profiles may lack a pin; keep them editable without blocking other rows.
       if (mode === 'DNSTT' && row.ssh_fingerprint != null && row.ssh_fingerprint !== '' &&
           (typeof row.ssh_fingerprint !== 'string' ||

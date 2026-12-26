@@ -244,3 +244,74 @@ test('DNSTT expõe fingerprint SSH separado da chave DNSTT e aceita somente form
     assert.throws(() => validateRows('configs', [{ mode: 'DNSTT', ssh_fingerprint: invalid }]), /ssh_fingerprint/);
   }
 });
+
+test('DRAGON DNSST editor validates keys separately and does not change DNSTT', () => {
+  const { modes } = require('../src/schema');
+  const { validateRows } = require('../src/json_store');
+  const row = { mode: 'DRAGON_DNSST', resolver: '192.0.2.53', nameserver: 'd.example.test', public_key: '1'.repeat(64), ssh_fingerprint: 'SHA256:'+'B'.repeat(43) };
+  const fields = modes.DRAGON_DNSST.groups.flatMap(([, f]) => f).map(f => f.k);
+  assert.equal(modes.DRAGON_DNSST.label, 'DRAGON DNSST');
+  assert.ok(fields.includes('public_key') && fields.includes('ssh_fingerprint'));
+  assert.ok(!fields.includes('username') && !fields.includes('password'));
+  assert.doesNotThrow(() => validateRows('configs', [row, { mode: 'DNSTT' }]));
+  for (const [key, val] of [['resolver', '::1'], ['resolver', '192.0.2.53:65536'],
+    ['nameserver', 'https://d.example.test'], ['public_key', row.ssh_fingerprint], ['ssh_fingerprint', row.public_key], ['ssh_fingerprint', '']]) {
+    assert.throws(() => validateRows('configs', [{ ...row, [key]: val }]), new RegExp(key));
+  }
+});
+
+for (const enabled of [false, true])
+test('DRAGON DNSST assinada, validada e isolada: flag '+enabled, { timeout: 10000 }, async t => {
+  const grpc = require('@grpc/grpc-js');
+  const loader = require('@grpc/proto-loader');
+  const { createPublicKey, verify } = require('node:crypto');
+  const f = fixture(t);
+  ensureReplyKey(f.keys, f.certs);
+  const publicKey = createPublicKey(fs.readFileSync(f.privateFile));
+  const grpcPort = await freePort();
+  const row = { id: 'dragon', mode: 'DRAGON_DNSST', status: 'ACTIVE', resolver: '192.0.2.53', nameserver: 'D.example.test',
+    public_key: 'A'.repeat(64), ssh_fingerprint: 'SHA256:'+'B'.repeat(43), auth: { password: 'fixture-secret' } };
+  fs.writeFileSync(path.join(f.data, 'configs.json'), JSON.stringify([
+    { id: 'old', mode: 'DNSTT' }, row,
+    { ...row, id: 'invalid', ssh_fingerprint: '' },
+    { ...row, id: 'inactive', status: 'INACTIVE' },
+  ]));
+  launch(t, f, await freePort(), { DT_GRPC_PORT: String(grpcPort), DT_DRAGON_DNSST_ENABLED: enabled ? '1' : '0' });
+  const { ConfigService } = grpc.loadPackageDefinition(
+    loader.loadSync(path.join(__dirname, '../protos/config.proto'))).com.app.config;
+  const client = new ConfigService('127.0.0.1:' + grpcPort, grpc.credentials.createInsecure());
+  t.after(() => client.close());
+  await new Promise((resolve, reject) => client.waitForReady(Date.now() + 4000, e => e ? reject(e) : resolve()));
+  async function get(method, cap) {
+    const md = new grpc.Metadata();
+    if (cap) md.set('x-lumex-capabilities', cap);
+    return new Promise((resolve, reject) => {
+      let sig;
+      const call = client[method]({}, md, { deadline: Date.now() + 2000 }, (err, reply) => {
+        if (err) return reject(err);
+        try {
+          assert.ok(sig && verify('sha256', Buffer.from(reply.data), publicKey, Buffer.from(sig, 'base64')));
+          assert.ok(!reply.data.includes('fixture-secret'));
+          const json = JSON.parse(reply.data);
+          resolve(json.profiles || json);
+        } catch (e) { reject(e); }
+      });
+      call.on('metadata', m => { [sig] = m.get('x-reply-sig'); });
+    });
+  }
+  for (const method of ['GetConfig', 'GetMobileBundle']) {
+    assert.deepEqual((await get(method, '')).map(r => r.id), ['old']);
+    assert.deepEqual((await get(method, 'dragon-dnsst-old')).map(r => r.id), ['old']);
+    const all = await get(method, 'other, dragon-dnsst');
+    assert.deepEqual(all.map(r => r.id), enabled ? ['old', 'dragon'] : ['old']);
+    if (enabled) {
+      const [, actual] = all;
+      assert.equal(actual.resolver, '192.0.2.53:53');
+      assert.equal(actual.nameserver, 'd.example.test');
+      assert.equal(actual.public_key, 'a'.repeat(64));
+      assert.equal(actual.ssh_fingerprint, row.ssh_fingerprint);
+      assert.equal(actual.type, 'DRAGON_DNSST');
+      assert.equal(actual.auth, undefined);
+    }
+  }
+});
