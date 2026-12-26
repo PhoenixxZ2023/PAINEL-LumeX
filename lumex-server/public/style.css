@@ -2153,3 +2153,9 @@ html:has(#skinPicker[open]) {overflow:hidden}
   #skinPicker button[data-skin] {padding:10px;gap:9px;font-size:14px}
   .skin-mini {width:58px;height:46px}
 }
+
+/* Keep language selection accessible on the sign-in screen and in the drawer. */
+.panel-locale {margin:12px 0;min-width:0}
+.panel-locale select {width:100%;min-height:44px}
+.sidebar .panel-locale {margin:12px 14px 4px}
+.login-card .panel-locale {margin-bottom:0}

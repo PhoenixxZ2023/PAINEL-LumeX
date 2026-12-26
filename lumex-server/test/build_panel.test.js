@@ -42,6 +42,7 @@ async function renderBuild(info, uploadApi) {
     updateDirtyBar() {},
     $: selector => selectors[selector],
     esc: hostSafe,
+    t: (message) => message,
     toast() {},
     async api(route, opts) {
       if (route === '/api/build-info') return info;

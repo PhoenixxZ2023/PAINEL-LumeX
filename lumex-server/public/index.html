@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/lumex.svg" type="image/svg+xml">
+  <meta name="google" content="notranslate">
+  <script src="/panel-locale.js?v=1"></script>
   <title>LumeX · Painel Administrativo</title>
   <script src="/appearance.js?v=webskins4"></script>
-  <link rel="stylesheet" href="/style.css?v=webskins4">
+  <link rel="stylesheet" href="/style.css?v=panel-locale1">
   <link rel="stylesheet" href="/theme.css?v=panel-appearance">
 </head>
 <body>
@@ -78,6 +80,14 @@
 <button class="side-action" type="button" id="logout">Sair do painel</button>
 </details>
       </nav>
+      <label class="fld panel-locale" for="panelLocale">
+          <span>Idioma do painel</span>
+          <select id="panelLocale" aria-label="Idioma do painel">
+            <option translate="no" lang="pt-BR" value="pt-BR">Português (Brasil)</option>
+            <option translate="no" lang="es" value="es">Español</option>
+            <option translate="no" lang="en" value="en">English</option>
+          </select>
+        </label>
 
       <div class="side-foot">
         
@@ -265,7 +275,7 @@
     </button>
   </dialog>
   <script src="/app-text-import.js?v=2"></script>
-  <script src="/app.js?v=webskins4"></script>
+  <script src="/app.js?v=panel-locale1"></script>
 </body>
 </html>
 
