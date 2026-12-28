@@ -63,11 +63,22 @@ class PanelAuth {
       throw new Error('A nova senha precisa ter pelo menos 8 caracteres.');
     }
     const { salt, hash } = this._hashPassword(newPassword);
-    fs.writeFileSync(
-      this.authFile,
-      JSON.stringify({ user: st.user, salt, hash, updatedAt: new Date().toISOString() }, null, 2) + '\n',
-      { mode: 0o600 }
+    const tempFile = path.join(
+      path.dirname(this.authFile),
+      `.panel_auth.${process.pid}.${crypto.randomBytes(8).toString('hex')}.tmp`
     );
+    try {
+      fs.writeFileSync(
+        tempFile,
+        JSON.stringify({ user: st.user, salt, hash, updatedAt: new Date().toISOString() }, null, 2) + '\n',
+        { mode: 0o600, flag: 'wx' }
+      );
+      fs.renameSync(tempFile, this.authFile);
+    } finally {
+      try { fs.unlinkSync(tempFile); } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
     this.sessions.clear();
   }
 
@@ -91,7 +102,14 @@ class PanelAuth {
     for (const part of header.split(';')) {
       const idx = part.indexOf('=');
       if (idx > 0) {
-        out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+        const key = part.slice(0, idx).trim();
+        const value = part.slice(idx + 1).trim();
+        if (!key) continue;
+        try {
+          out[key] = decodeURIComponent(value);
+        } catch (_) {
+          // Ignore malformed cookie values instead of failing the whole request.
+        }
       }
     }
     return out;
