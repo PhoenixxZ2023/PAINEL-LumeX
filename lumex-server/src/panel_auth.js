@@ -98,7 +98,7 @@ class PanelAuth {
 
   parseCookies(req) {
     const header = req.headers.cookie || '';
-    const out = {};
+    const out = Object.create(null);
     for (const part of header.split(';')) {
       const idx = part.indexOf('=');
       if (idx > 0) {
