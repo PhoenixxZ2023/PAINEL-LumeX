@@ -2170,3 +2170,26 @@ html:has(#skinPicker[open]) {overflow:hidden}
 #releaseManager p{color:var(--muted);line-height:1.5}
 .relRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .relRow span{flex:1 1 240px;overflow-wrap:anywhere}
+
+/* Read-only port report on the recovery screen. */
+.vpn-settings .lx-report { margin-top: 18px; min-width: 0; overflow-wrap: anywhere; }
+.vpn-settings .lx-report summary { cursor: pointer; padding-block: 12px; font-weight: 650; }
+.vpn-settings .lx-report label { margin: 12px 0 6px; }
+.vpn-settings .lx-report input { width: 100%; min-width: 0; box-sizing: border-box; font-family: monospace; }
+.vpn-settings #lx-ports:not(:empty) { margin-block: 14px; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+.vpn-settings #lx-ports p { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid currentColor; }
+
+.vpn-settings #lx-results dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 0 12px;
+  margin-block: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.vpn-settings #lx-results dt, .vpn-settings #lx-results dd {
+  margin: 0;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border, #80808040);
+}
+.vpn-settings #lx-results dd { text-align: end; font-weight: 650; }
