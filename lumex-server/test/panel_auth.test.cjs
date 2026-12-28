@@ -16,6 +16,16 @@ test('malformed cookie does not abort request cookie parsing', () => {
   assert.equal(Object.hasOwn(cookies, COOKIE_NAME), false);
 });
 
+test('cookie names cannot mutate the parser object prototype', () => {
+  const auth = new PanelAuth({ dataDir: os.tmpdir(), defaultPass: 'not-used' });
+  const cookies = auth.parseCookies({
+    headers: { cookie: '__proto__=polluted; constructor=unexpected; theme=dark' },
+  });
+  assert.equal(Object.getPrototypeOf(cookies), null);
+  assert.equal(cookies.theme, 'dark');
+  assert.equal(Object.hasOwn(cookies, '__proto__'), true);
+});
+
 test('password changes replace auth file atomically with private permissions', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumex-panel-auth-'));
   try {
