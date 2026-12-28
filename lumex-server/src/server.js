@@ -293,7 +293,7 @@ async function startGrpc() {
         attachSignature(call, data);
         callback(null, { data });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     GetConfig(call, callback) {
@@ -303,7 +303,7 @@ async function startGrpc() {
         attachSignature(call, payload);
         callback(null, { data: payload });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     getCategories(call, callback) {
@@ -319,7 +319,7 @@ async function startGrpc() {
         attachSignature(call, JSON.stringify(cats));
         callback(null, { data: cats });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     getEndpoints(call, callback) {
@@ -333,7 +333,7 @@ async function startGrpc() {
         attachSignature(call, JSON.stringify(endpoints));
         callback(null, { data: endpoints });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     getHash(call, callback) {
@@ -350,7 +350,7 @@ async function startGrpc() {
         attachSignature(call, hash);
         callback(null, { hash });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
   });
@@ -376,7 +376,7 @@ async function startGrpc() {
         attachSignature(call, JSON.stringify(items));
         callback(null, { data: items });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     getHash(call, callback) {
@@ -385,7 +385,7 @@ async function startGrpc() {
         attachSignature(call, hash);
         callback(null, { hash });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
   });
@@ -400,7 +400,7 @@ async function startGrpc() {
         attachSignature(call, JSON.stringify(texts));
         callback(null, { texts });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
     getHash(call, callback) {
@@ -409,7 +409,7 @@ async function startGrpc() {
         attachSignature(call, hash);
         callback(null, { hash });
       } catch (err) {
-        callback({ code: grpc.status.INTERNAL, message: err.message });
+        callback({ code: grpc.status.INTERNAL, message: 'Não foi possível carregar os dados do painel.' });
       }
     },
   });

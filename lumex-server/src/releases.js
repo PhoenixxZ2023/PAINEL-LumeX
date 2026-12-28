@@ -7,7 +7,19 @@ const {DataError, writeAtomic, validateRows, encode} = require('./json_store');
 module.exports = function releases(root) {
   const dir = path.join(root, 'releases720');
   fs.mkdirSync(dir, {recursive:true, mode:0o700});
-  const file = key => path.join(dir, key+'.json');
+  const file = key => {
+    if (!/^(?:index|draft|audit|devices|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.test(key))
+      throw new DataError(409,'Identificador de publicação inválido.');
+    return path.join(dir, key+'.json');
+  };
+  const digest = rows => crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  function checked(entry, rows) {
+    if (!Array.isArray(rows) || rows.length!==entry.count ||
+        (entry.digest!==undefined && digest(rows)!==entry.digest))
+      throw new DataError(409,'Conteúdo da publicação inconsistente. Confira o backup.');
+    validateRows('configs',rows);
+    return rows;
+  }
   function read(key, fallback = []) {
     try { return JSON.parse(fs.readFileSync(file(key), 'utf8')); }
     catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
@@ -16,7 +28,7 @@ module.exports = function releases(root) {
   const history = () => read('index');
   const draft = () => read('draft', null);
   const id = () => crypto.randomUUID();
-  const meta = (rows, revision) => ({id:id(), count:rows.length, revision, at:Date.now()});
+  const meta = (rows, revision) => ({id:id(), count:rows.length, revision, at:Date.now(), digest:digest(rows)});
   function check(actual, expected) {
     if (actual !== expected) throw new DataError(409, 'A versão mudou. Reabra Publicações.');
   }
@@ -35,7 +47,7 @@ module.exports = function releases(root) {
     if (op === 'restore') {
       const item = history().find(x=>x.id===body.id);
       if (!item || !fs.existsSync(file(item.id))) throw new DataError(404,'Versão indisponível.');
-      return publish(read(item.id));
+      return publish(checked(item, read(item.id,null)));
     }
     if (['block','allow','remove'].includes(op)) {
       const devices = read('devices');
@@ -55,7 +67,7 @@ module.exports = function releases(root) {
     if (!d || !['discard','publish'].includes(op)) throw new DataError(400,'Operação inválida.');
     if (op==='publish') {
       check(d.revision,revision);
-      publish(d.rows);
+      publish(checked(d,d.rows));
     }
     fs.rmSync(file('draft'));
   }
@@ -74,7 +86,7 @@ module.exports = function releases(root) {
   function audit(event) { save('audit',[{...event,at:Date.now()},...read('audit')].slice(0,150)); }
   function summary() {
     const d = draft();
-    return {history:history(),draft:d && {id:d.id,count:d.count,at:d.at,revision:d.revision},
+    return {history:history().map(({id,count,revision,at})=>({id,count,revision,at})),draft:d && {id:d.id,count:d.count,at:d.at,revision:d.revision},
       devices:read('devices'),audit:read('audit')};
   }
   return {archive,manage,register,audit,summary};

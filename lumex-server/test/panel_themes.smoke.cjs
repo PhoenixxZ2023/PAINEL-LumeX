@@ -55,6 +55,10 @@ async function port(){
     const current=()=>page.evaluate(()=>document.documentElement.dataset.panelSkin);
     assert.equal(await current(),'orbita');
     await page.evaluate(()=>localStorage.removeItem('lumex.panel.appearance'));
+    const anonymous=await context.request.get(origin+'/api/manage/summary');
+    assert.equal(anonymous.status(),401);
+    assert.equal(anonymous.headers()['cache-control'],'no-store');
+    assert.equal((await context.request.post(origin+'/api/manage/publish',{data:{}})).status(),401);
     const login=await context.request.post(origin+'/api/auth/login',{data:{username:'admin',password:'senha-fixture-apenas'}});
     assert.equal(login.status(),200);
     await page.goto(origin);
@@ -75,7 +79,15 @@ async function port(){
     assert.equal((await post('draft',{id:null,rows:configs.slice(0,2)},initial.revision)).status(),200);
     const draftState=await summary();
     assert(!JSON.stringify(draftState).includes('fixture-secret'));
-    assert.equal((await post('publish',{id:draftState.draft.id},initial.revision)).status(),200);
+    const attempts=await Promise.all(Array.from({length:8},()=>
+        post('publish',{id:draftState.draft.id},initial.revision)));
+    assert.equal(attempts.filter(r=>r.status()===200).length,1);
+    assert.equal(attempts.filter(r=>r.status()===412).length,7);
+    for(let i=0;i<5;i++){
+      const pages=await Promise.all(Array.from({length:20},()=>summary()));
+      assert(pages.every(p=>p.history.length===1 && p.draft===null && p.revision===pages[0].revision));
+    }
+    console.log('Publicação simultânea e 100 leituras confirmadas');
     const published=await summary();
     assert.notEqual(initial.revision,published.revision);
     assert.equal((await post('restore',{id:published.history[0].id},initial.revision)).status(),412);

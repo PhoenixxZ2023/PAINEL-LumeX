@@ -1,4 +1,11 @@
 {
+  "7.2.3": {
+    "arm64Compact": {
+      "sha256": "1dfd4e9b56822f996e58c919c48586d2557755b864341abd14bcc4c28e3160c6",
+      "label": "VPN 7.2.3 (Estabilização, ARM64 compacto)",
+      "bytes": 56750916
+    }
+  },
   "7.2.2": {
     "arm64Compact": {
       "sha256": "2243d1d0cf191077a40f789196f417fd5a51f37b05291119160a75462f593145",
