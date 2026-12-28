@@ -73,6 +73,7 @@ function writeJsonArray(key, data, revision) {
   const snap = snapshot(file);
   requireRevision(revision, snap.revision);
   parse(snap, [], isRowList);
+  if (key==='configs') releases.archive(snap,data);
   return commit(file, snap, data, true);
 }
 
@@ -85,6 +86,7 @@ function restoreJsonArray(key, revision) {
   if (backup.raw === null) throw new DataError(404, 'Nenhum arquivo de backup (.bak) disponível.');
   const data = parse(backup, [], isRowList);
   validateRows(key, data);
+  if(key==='configs') releases.archive(current,data);
   if(key==='vps')commit(file,current,data,true);
   else writeAtomic(file, encode(data));
   return readResource(key);
@@ -100,6 +102,7 @@ function jsonDataError(res, error, defaultStatus = 500) {
 
 const { RecoverySettings } = require('./recovery_settings');
 const { PerformanceSettings } = require('./performance_settings');
+const releases = require('./releases')(DATA_DIR);
 const performanceSettings = new PerformanceSettings(DATA_DIR);
 const recoverySettings = new RecoverySettings(DATA_DIR);
 const checkUserSettings = new CheckUserSettings(DATA_DIR);
@@ -274,7 +277,10 @@ async function startGrpc() {
   server.addService(configProto.com.app.config.ConfigService.service, {
     GetMobileBundle(call, callback) {
       try {
+        const registration = releases.register(call.metadata.get('x-lumex-install')[0]);
+        if (registration==='blocked') return callback({code:grpc.status.PERMISSION_DENIED,message:'Sincronização suspensa para esta instalação.'});
         const data = JSON.stringify({
+          ...(registration ? {profilesRevision:snapshot(FILES.configs).revision} : {}),
           profiles: mobileProfiles(call),
           theme: themeStore.getActiveConfigs(),
           categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
@@ -486,6 +492,36 @@ app.use((req,res,next)=>{
 });
 app.use(express.json({ limit: '10mb' }));
 app.use(auth.middleware(path.join(PUBLIC_DIR, 'login.html')));
+app.use('/api', (req,res,next) => {
+  if (['PUT','POST','DELETE','PATCH'].includes(req.method)) {
+    res.once('finish', () => {
+      if (!req.route) return;
+      const action = String(req.route.path)
+        .replace(':resource',Object.hasOwn(FILES,req.params?.resource)?req.params.resource:'resource')
+        .replace(':op',/^(draft|publish|restore|discard|allow|block|remove)$/.test(req.params?.op)?req.params.op:'operation');
+      try { releases.audit({method:req.method, action, status:res.statusCode}); }
+      catch { console.error('[auditoria] Falha ao registrar operação'); }
+    });
+  }
+  next();
+});
+app.get('/api/manage/summary', (req,res) => {
+  try {
+    res.set('Cache-Control','no-store').json({revision:readResource('configs').revision,...releases.summary()});
+  } catch(e){jsonDataError(res,e);}
+});
+app.post('/api/manage/:op', (req,res) => {
+  try {
+    if (!req.is('application/json')) throw new DataError(415,'Envie JSON.');
+    const revision=readResource('configs').revision;
+    requireRevision(req.get('If-Match'),revision);
+    releases.manage(req.params.op,req.body,revision, data => {
+      if (!data.length && req.body.force!==true) throw new DataError(400,'Confirme a publicação vazia.');
+      return writeJsonArray('configs',data,req.get('If-Match'));
+    });
+    res.json({ok:true});
+  } catch(e){jsonDataError(res,e);}
+});
 app.use(express.static(PUBLIC_DIR));
 
 const loginLimiter = new LoginLimiter({ maxFails: 5, windowMs: 15 * 60 * 1000, lockMs: 15 * 60 * 1000 });

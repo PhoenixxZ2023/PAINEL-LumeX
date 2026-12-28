@@ -76,6 +76,14 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 7.2.2 Recuperação de rede ARM64 compacta', env: 'LUMEX_TEST_APK_722_COMPACT', name: 'LumeX-VPN-7.2.2-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 7\.2\.2/, version: '7.2.2', versionCode: 722, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
+    title: 'base 7.2.0 Diagnóstico ARM64 compacta', env: 'LUMEX_TEST_APK_720_COMPACT', name: 'LumeX-VPN-7.2.0-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 7\.2\.0/, version: '7.2.0', versionCode: 720, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 7.1.0 Validação de saída ARM64 compacta', env: 'LUMEX_TEST_APK_710_COMPACT', name: 'LumeX-VPN-7.1.0-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 7\.1\.0/, version: '7.1.0', versionCode: 710, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
   },
@@ -331,13 +339,13 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     // Simula uma nova versão publicada cujo upload ainda não terminou.
     const catalogPath = path.join(builderDir, 'patch', 'stable-bases.json');
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    catalog['7.1.99'] = { ...catalog['5.0.8'], label: 'fixture 7.1.99' };
+    catalog['7.2.99'] = { ...catalog['5.0.8'], label: 'fixture 7.2.99' };
     fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.1.99.apk'), 'upload incompleto');
+    fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.2.99.apk'), 'upload incompleto');
     if (variant.arm64) {
-      catalog['7.1.99'].arm64 = catalog['5.0.49'].arm64;
+      catalog['7.2.99'].arm64 = catalog['5.0.49'].arm64;
       fs.writeFileSync(catalogPath, JSON.stringify(catalog));
-      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.1.99-arm64.apk'), 'upload incompleto');
+      fs.writeFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.2.99-arm64.apk'), 'upload incompleto');
     }
   }
   const grpcPort = await freePort();
@@ -429,7 +437,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
     assert.equal(received.sha256, createHash('sha256').update(bytes).digest('hex'));
     assert.equal(fs.statSync(installedBase).size, bytes.length);
     assert.ok(!fs.readdirSync(path.dirname(installedBase)).some(file => file.endsWith('.part')));
-    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.1.99.apk'), 'utf8'), 'upload incompleto');
+    assert.equal(fs.readFileSync(path.join(builderDir, 'apk', 'LumeX-VPN-7.2.99.apk'), 'utf8'), 'upload incompleto');
   }
 
   const performancePolicy = { gamer:true, dns:'cf-dot' };
@@ -543,7 +551,7 @@ for (const variant of variants) test(variant.title + ': painel autenticado, assi
   assert.equal(job.status, 'done', job.log);
   assert.ok(job.log.includes('Base selecionada: ' + variant.name), job.log);
   assert.match(job.log, variant.build);
-  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-7.1.99${variant.arm64 ? '-arm64' : ''}.apk`));
+  if (!variant.pin) assert.ok(job.log.includes(`Ignorando LumeX-VPN-7.2.99${variant.arm64 ? '-arm64' : ''}.apk`));
   assert.ok(!job.log.includes(signPass));
 
   const apk = path.join(root, 'download.apk');
@@ -628,6 +636,7 @@ with ZipFile(sys.argv[1]) as z:
   const { bundle, sig } = await new Promise((resolve, reject) => {
     let md;
     const metadata = new grpc.Metadata();
+    if(variant.versionCode>=720)metadata.set('x-lumex-install','a'.repeat(32)+'.'+variant.versionCode+'.none');
     if (variant.forjado) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game,ssh-hcr-forjado');
     else if (variant.hcrGame) metadata.set('x-lumex-capabilities', 'ssh-hcr2,ssh-bhttp2,ssh-hcr-game');
     if(variant.versionCode>=611)metadata.add('x-lumex-capabilities','lx-master-611');
@@ -641,6 +650,7 @@ with ZipFile(sys.argv[1]) as z:
     call.on('metadata', value => { md = value; });
   });
   assert.ok(sig);
+  if(variant.versionCode>=720)assert.match(JSON.parse(bundle.data).profilesRevision,/^[a-f0-9]{64}$/);
   const embeddedKey = createPublicKey({
     key: Buffer.from(JSON.parse(extracted['server_reply_key.json']).spki_base64, 'base64'),
     format: 'der', type: 'spki',

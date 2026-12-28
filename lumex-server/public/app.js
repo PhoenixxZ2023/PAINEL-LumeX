@@ -2521,6 +2521,7 @@
       </div>
       <div class="modal-foot">
         <button class="btn ghost" id="mCancel" type="button">${t("Fechar")}</button>
+        <button class="btn ghost" id="mDraft" type="button">Rascunho</button>
         <button class="btn primary" id="mSave" type="button">${t("Salvar")}</button>
       </div>
     </section>`;
@@ -2549,7 +2550,8 @@
 
     $('#mClose').addEventListener('click', closeEditor);
     $('#mCancel').addEventListener('click', closeEditor);
-    $('#mSave').addEventListener('click', saveEditor);
+    $('#mDraft').onclick=()=>saveEditor(true);
+    $('#mSave').onclick=()=>saveEditor(false);
     bindModePicker(mode);
     bindIconPreview();
     $('#fMode').focus({ preventScroll: true });
@@ -2786,7 +2788,7 @@
     return true;
   }
 
-  async function saveEditor() {
+  async function saveEditor(asDraft=false) {
     const iconField=$('#f_icon');
     if(iconField){
       iconField.value=iconField.value.trim();
@@ -2804,6 +2806,25 @@
         return;
       }
       editorDraft.ssh_fingerprint = fingerprint;
+    }
+    if(asDraft){
+      const origin=editorDraft;
+      const rev=loadedRevision;
+      const draftRows=deepClone(rows);
+      if(editorIsNew)draftRows.push({...origin,id:nextConnectionId()});
+      else draftRows[editIdx]=origin;
+      const submit=$('#mDraft'),saveNow=$('#mSave');
+      submit.disabled=saveNow.disabled=true;
+      try{
+        const summary=await api('/api/manage/summary');
+        if(editorDraft!==origin || !confirm(summary.draft?'Substituir o rascunho compartilhado com toda a lista atual?':'Guardar a lista atual como rascunho sem publicar?'))return;
+        await api('/api/manage/draft',{method:'POST',headers:revisionHeaders(rev),
+          body:JSON.stringify({id:summary.draft?.id||null,rows:draftRows})});
+        if(editorDraft===origin)closeEditor();
+        toast('Rascunho guardado em Publicações e dispositivos.','ok');
+      }catch(err){toast(err.message,'err');}
+      finally{submit.disabled=saveNow.disabled=false;}
+      return;
     }
     if (editorIsNew) {
       editorDraft.id = nextConnectionId();
@@ -3073,6 +3094,47 @@
       })
     );
 
+    const manager = $('#releaseManager');
+    let state, managing=false;
+    async function renderManager(){
+      state=await api('/api/manage/summary');
+      const when=x=>esc(new Date(x.at).toLocaleString());
+      const btn=(op,title,x)=>'<button type="button" data-op="'+op+'" data-id="'+esc(x?.id||'')+'">'+title+'</button>';
+      const row=(label,actions='')=>'<div class="relRow"><span>'+label+'</span>'+actions+'</div>';
+      const d=state.draft;
+      $('#relBody').innerHTML =
+        '<h3>Conexões · '+esc(state.revision.slice(0,8))+'</h3><p>Salvar publica imediatamente. O rascunho é compartilhado e guarda apenas as conexões.</p>'+
+        (current==='configs'?btn('draft',d?'Substituir rascunho':'Guardar rascunho',d):'<p>Abra Conexões para criar um rascunho.</p>')+
+        (d?row(when(d)+' · '+d.count+' perfis'+(d.revision!==state.revision?' · versão antiga':''),(d.revision===state.revision?btn('publish','Publicar',d):'')+btn('discard','Excluir',d)):'')+
+        '<h3>Versões anteriores</h3>'+(state.history.map(x=>row(when(x)+' · '+x.count+' perfis · '+esc(x.revision.slice(0,8)),btn('restore','Restaurar',x))).join('')||'Nenhuma publicação anterior.')+
+        '<h3>Instalações · '+state.devices.length+'/500</h3><p>Registro opcional. A revisão é informada na sincronização seguinte. Suspender afeta apenas novas sincronizações com esse identificador.</p>'+
+        state.devices.map(x=>row(esc(x.display||x.id.slice(0,8))+' · build '+esc(x.build)+' · '+when(x)+'<br>'+(x.blocked?'Suspensa':x.applied==='none'?'Sem confirmação':x.applied===state.revision?'Versão atual':'Outra versão'),btn(x.blocked?'allow':'block',x.blocked?'Liberar':'Suspender',x)+btn('remove','Remover',x))).join('')+
+        '<details><summary>Atividade administrativa</summary>'+state.audit.map(x=>row(when(x)+' · '+esc(x.method)+' '+esc(x.action)+' · '+esc(x.status))).join('')+'</details>';
+    }
+    $('#releaseOpen').onclick=async()=>{
+      closeSidebar();
+      try {await renderManager();manager.showModal();}
+      catch(e){toast(e.message,'err');}
+    };
+    $('#relBody').onclick=async e=>{
+      const b=e.target.closest('[data-op]');
+      if (!b || managing) return;
+      const op=b.dataset.op, id=b.dataset.id||null;
+      const changes=['restore','publish'].includes(op);
+      if(saveInFlight || (changes && dirty))return alert('Finalize ou descarte as alterações locais antes de publicar.');
+      if(op==='draft' && (current!=='configs'||$('#editor [data-invalid="1"]')))return alert('Confira os dados das conexões.');
+      const item=op==='restore'?state.history.find(x=>x.id===id):state.draft;
+      const force=changes && item?.count===0;
+      if(!confirm(force?'Apagar todas as conexões publicadas?':changes?'Publicar '+item.count+' perfis no lugar das conexões atuais?':b.textContent+'?'))return;
+      managing=true;
+      try {
+        await api('/api/manage/'+op,{method:'POST',headers:revisionHeaders(op==='draft'?loadedRevision:state.revision),
+          body:JSON.stringify({id,force,rows:op==='draft'?rows:undefined})});
+        if(changes && ['configs','home'].includes(current))await load();
+        await renderManager();
+        if(op==='draft')alert('Rascunho guardado. As edições locais continuam abertas. Para publicar depois, descarte as edições locais ao sair de Conexões.');
+      }catch(err){alert(err.message);}finally{managing=false;}
+    };
     $('#logout').addEventListener('click', async () => {
       if (dirty && !confirm(t('Sair e descartar alterações não salvas?'))) return;
       try {

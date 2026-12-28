@@ -2159,3 +2159,14 @@ html:has(#skinPicker[open]) {overflow:hidden}
 .panel-locale select {width:100%;min-height:44px}
 .sidebar .panel-locale {margin:12px 14px 4px}
 .login-card .panel-locale {margin-bottom:0}
+
+#releaseManager{width:min(720px,94vw);max-height:88dvh;padding:clamp(16px,3vw,32px);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:18px}
+#releaseManager::backdrop{background:#030712bb}
+#releaseManager form button{float:right}
+#releaseManager h2{font-size:1.22rem;margin:0 0 24px}
+#releaseManager h3,#releaseManager summary{margin:22px 0 10px;font-weight:700;color:var(--accent)}
+#releaseManager button{min-height:40px;padding:8px 12px;color:var(--text);border-radius:10px;background:var(--panel-2);border:1px solid var(--line);cursor:pointer}
+#releaseManager button:hover{border-color:var(--accent)}
+#releaseManager p{color:var(--muted);line-height:1.5}
+.relRow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.relRow span{flex:1 1 240px;overflow-wrap:anywhere}

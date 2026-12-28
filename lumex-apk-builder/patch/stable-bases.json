@@ -1,4 +1,18 @@
 {
+  "7.2.2": {
+    "arm64Compact": {
+      "sha256": "2243d1d0cf191077a40f789196f417fd5a51f37b05291119160a75462f593145",
+      "label": "VPN 7.2.2 (Reconexão e DNS, ARM64 compacto)",
+      "bytes": 56750348
+    }
+  },
+  "7.2.0": {
+    "arm64Compact": {
+      "sha256": "e63b83d5eebaf2199d4c62882478708b5c3d947de91a5dd10cdeec90d79a85ac",
+      "label": "VPN 7.2.0 (Diagnóstico e sincronização, ARM64 compacto)",
+      "bytes": 56751436
+    }
+  },
   "7.1.0": {
     "arm64Compact": {
       "sha256": "3602e347ba04ec463db020c1a439689cc428866b50e380e9d52309efd54b1d8e",
