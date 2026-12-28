@@ -6,13 +6,33 @@ Repositório oficial: [`PhoenixxZ2023/PAINEL-LumeX`](https://github.com/Phoenixx
 
 ---
 
-## LumeX VPN 6.3.0 oficial • ARM64
+## LumeX VPN 8.0.0 • ARM64 em homologação
+
+O painel reconhece as bases 7.2.4, 7.2.5 e 8.0.0. O aplicativo e o código Android são distribuídos separadamente. Atualizar o painel preserva os APKs já instalados nos aparelhos.
+
+1. Faça backup das configurações e da chave de assinatura. No menu `lumex`, use a opção 13 para atualizar o painel. Se a base estiver fixada manualmente, reveja a opção 14 antes de trocar.
+2. Em **Build APK**, envie `LumeX-VPN-8.0.0-arm64-compact.apk`, escolha ARM64 e confira a versão selecionada. A seleção automática usa a versão válida mais alta disponível nessa edição. Para testar sem mudar as próximas compilações de produção, use uma instalação de homologação.
+3. Gere o APK assinado pelo painel. Para atualizar uma instalação existente, preserve o identificador do pacote e a chave de assinatura. Para a 8.0.0 o código de versão é **800**. Valide a nova versão no aparelho antes de anunciá-la.
+
+SHA-256 da base sem assinatura
+
+```text
+2f97162c267f80d7d3b5d0870561b78382bf5223ea65b398261fb72e2be90cc5
+```
+
+### Conferir a reconexão
+
+No app, abra **Diagnóstico da sessão** pelo menu nativo ou por **Proteção contra quedas**. Toque em **Copiar LX8**. No painel, abra **Reconexão → Diagnóstico da sessão** e cole a linha. A leitura ocorre no navegador e o painel não grava esses dados. A linha contém contagens e tempos em milissegundos, sem credenciais ou endereços.
+
+O tempo de retomada vai da interrupção detectada até o túnel voltar ao estado ativo e inclui a espera sem rede. A mediana e o P95 usam as últimas 64 retomadas concluídas, ou todas se houver menos. O traço representa uma medida ausente. Os primeiros dados SSH podem incluir DNS. Confirme o acesso à internet no aparelho.
+
+Para conferir a escuta local na VPS, use `menussh --resumo-lumex` em uma versão compatível do VPS-MANAGER. Cole a linha LX1 em **Reconexão → Conferir portas do VPS-MANAGER**. Verifique à parte o firewall, a autenticação e o tráfego externo.
+
+### Recursos do painel
 
 Em **CheckUser LumeX → Minha conta**, configure a abertura automática, o aviso de vencimento e os modos e perfis excluídos. A consulta SSH usa a sessão autenticada. LXPROTO BHTTP e XHTTP continuam em /v1/checkuser. Para os demais modos habilitados, a consulta manual exige código individual e cadastro separado no [VPS-MANAGER](https://github.com/PhoenixxZ2023/VPS-MANAGER/tree/release/6.3.0). Use HTTPS com o caminho /v2/account. Os códigos ficam fora do painel. Faça backup do checkuser.json antes de atualizar e restaure o arquivo antigo se voltar à 6.2.0.
 
-Atualize pelo menu `lumex` → 13. Em **Build APK**, envie a base compacta 6.3.0 sem assinatura e gere o aplicativo com o certificado e o nome de pacote anteriores. O SHA-256 da base é `99a3768dbc77dff2c48bf116c6b8bda06cbe2ddb9cfd0411a9c0c6eca7618970`.
-
-Em **Aplicativo → Modo Gamer**, configure as sugestões de jogos, perfis por rede, avisos e código da versão disponível. Use o código 630 para a 6.3.0. O aparelho confirma a seleção dos apps e do perfil. O motor gVisor é opcional e experimental para SSH IPv4. O padrão SSH permanece BTUN.
+Em **Aplicativo → Modo Gamer**, configure as sugestões de jogos, perfis por rede, avisos e código da versão disponível. O aparelho confirma a seleção dos apps e do perfil. O motor gVisor é opcional e experimental para SSH IPv4. O padrão SSH permanece BTUN.
 
 Em **Servidores VPS**, importe ou exporte o JSON de VPS e consulte o relatório da opção 25 do VPS-MANAGER. O relatório representa o momento da exportação. Confira o destino e a impressão digital SSH antes de ativar.
 
@@ -386,7 +406,7 @@ ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
 CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
 
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
-6.3.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+8.0.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a

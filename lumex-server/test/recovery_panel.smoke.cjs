@@ -65,10 +65,37 @@ const { ensureReplyKey } = require('../src/reply_keys');
       };
       await openRecovery();
       await page.waitForSelector('.vpn-settings button.primary');
+      await page.locator('#lx-session summary').click();
+      const field = page.locator('#lx-metrics');
+      const results = page.locator('#lx-results');
+      const sample=process.env.LUMEX_LX8_SAMPLE || 'LX8 inicio=1200 quedas=1 rede=1 voltas=1 ultima=2600 p50=2600 p95=2600 ssh=600';
+      const outbound=[];
+      page.on('request', req=>outbound.push([req.url(),req.postData() || '']));
+      for(const bad of ['LX8 <b>exemplo</b>',sample+' extra=1',sample.replace('rede=1','rede=2'),
+          sample.replace('voltas=1','voltas=0'),sample.replace('p50=2600','p50=3000'),
+          sample.replace('ssh=600','ssh=-2'),sample.replace('rede=1','rede=1e8')]){
+        await field.fill(bad);
+        assert.match(await results.innerText(),/inválido/);
+        assert.equal(await results.locator('b').count(),0);
+      }
+      await field.fill('LX8 inicio=-1 quedas=0 rede=0 voltas=0 ultima=-1 p50=-1 p95=-1 ssh=-1');
+      assert.equal(await results.locator('dd').first().innerText(),'—');
+      await field.fill(sample);
+      assert.deepEqual(await results.locator('dd').allTextContents(),
+          ['1200 ms','1','1','1','2600 ms','2600 ms','2600 ms','600 ms']);
+      await page.locator('#lx-vps summary').click();
+      const summary=page.locator('#lx-summary');
+      await summary.fill('LX1 <img src=x onerror=alert(1)>');
+      assert.match(await page.locator('#lx-ports').innerText(),/inválido/);
+      assert.equal(await page.locator('#lx-ports img').count(),0);
+      await summary.fill('LX1 tcp22=L tcp80=N tcp81=U tcp443=S tcp2053=S tcp7300=L udp53=L');
+      assert.equal(await page.locator('#lx-ports strong').count(),7);
+      assert.match(await page.locator('#lx-ports').innerText(),/UDP 53\s+Somente local/);
       for (const skin of ['carbono','essencial','orbita']) {
         await page.locator('#skinButton').click();
         await page.locator('[data-skin='+skin+']').click();
         await delay(220);
+        await page.evaluate(()=>window.scrollTo(0,0));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.ok(await page.locator('.vpn-settings select').evaluateAll(list=>list.length>0 && list.every(el=>el.offsetHeight>=44)));
         assert.equal(await page.locator('.vpn-settings fieldset > section').count(),2);
@@ -84,6 +111,8 @@ const { ensureReplyKey } = require('../src/reply_keys');
       const saved = await (await context.request.get(origin+'/api/vpn-recovery')).json();
       assert.equal(saved.probe,next);
       if(next) assert.equal(saved.interval,30);
+      assert.ok(outbound.every(row=>!row.join(' ').includes('LX8') && !row.join(' ').includes('inicio=1200')));
+      assert.ok(await page.evaluate(()=>![localStorage,sessionStorage].some(store=>JSON.stringify(store).includes('LX8 inicio='))));
       assert.deepEqual(errors, []);
       await context.close();
     }

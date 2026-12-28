@@ -9,6 +9,102 @@
   } catch (_) {}
   document.documentElement.lang = locale;
   const messages = {
+    "Diagnóstico da sessão • LumeX 8.0": {
+        "es": "Diagnóstico de sesión • LumeX 8.0",
+        "en": "Session diagnostics • LumeX 8.0"
+    },
+    "No app, abra Diagnóstico da sessão e toque em Copiar LX8. O painel lê os números neste navegador.": {
+        "es": "En la aplicación, abre Diagnóstico de sesión y toca Copiar LX8. El panel lee los números en este navegador.",
+        "en": "In the app, open Session diagnostics and tap Copy LX8. The panel reads the numbers in this browser."
+    },
+    "Cole a linha LX8": {
+        "es": "Pega la línea LX8",
+        "en": "Paste the LX8 line"
+    },
+    "O tempo inclui períodos sem rede. A mediana e o P95 consideram até 64 retomadas. O tráfego SSH pode incluir DNS.": {
+        "es": "El tiempo incluye períodos sin red. La mediana y el P95 cubren hasta 64 recuperaciones. El tráfico SSH puede incluir DNS.",
+        "en": "Times include offline periods. Median and P95 cover up to 64 recoveries. SSH traffic may include DNS."
+    },
+    "Resumo inválido. Copie a linha LX8 completa.": {
+        "es": "Resumen no válido. Copia toda la línea LX8.",
+        "en": "Invalid report. Copy the entire LX8 line."
+    },
+    "Conexão inicial": {
+        "es": "Conexión inicial",
+        "en": "Initial connection"
+    },
+    "Interrupções": {
+        "es": "Interrupciones",
+        "en": "Interruptions"
+    },
+    "Por mudança de rede": {
+        "es": "Por cambio de red",
+        "en": "Caused by network changes"
+    },
+    "Retomadas concluídas": {
+        "es": "Recuperaciones completadas",
+        "en": "Completed recoveries"
+    },
+    "Última retomada": {
+        "es": "Última recuperación",
+        "en": "Latest recovery"
+    },
+    "Mediana": {
+        "es": "Mediana",
+        "en": "Median"
+    },
+    "Primeiros dados SSH após ativação": {
+        "es": "Primeros datos SSH tras la activación",
+        "en": "First SSH data after activation"
+    },
+    "Há uma interrupção sem retomada registrada.": {
+        "es": "Hay una interrupción sin recuperación registrada.",
+        "en": "One interruption has no recorded recovery."
+    },
+    "Poucas amostras para avaliar o P95.": {
+        "es": "Pocas muestras para evaluar el P95.",
+        "en": "Too few samples to assess P95."
+    },
+    "P95 é o tempo em que pelo menos 95% das retomadas terminaram.": {
+        "es": "El P95 indica el tiempo en que finalizó al menos el 95% de las recuperaciones.",
+        "en": "P95 is the time within which at least 95% of recoveries finished."
+    },
+    "Conferir portas do VPS-MANAGER": {
+        "es": "Comprobar puertos de VPS-MANAGER",
+        "en": "Check VPS-MANAGER ports"
+    },
+    "Na VPS de teste, execute": {
+        "es": "En el VPS de prueba, ejecute",
+        "en": "On the test VPS, run"
+    },
+    "Cole apenas a linha LX1. A leitura é local.": {
+        "es": "Pegue solo la línea LX1. Se procesa localmente.",
+        "en": "Paste only the LX1 line. It is processed locally."
+    },
+    "As portas são referências. A escuta não identifica o serviço nem confirma acesso externo ou autenticação.": {
+        "es": "Los puertos son referencias. La escucha no identifica el servicio ni confirma el acceso externo o la autenticación.",
+        "en": "Ports are examples. A listening socket does not identify the service or verify remote access or authentication."
+    },
+    "Escuta em interface de rede": {
+        "es": "Escucha en interfaz de red",
+        "en": "Listening on a network interface"
+    },
+    "Somente local": {
+        "es": "Solo local",
+        "en": "Loopback only"
+    },
+    "Sem escuta": {
+        "es": "Sin escucha",
+        "en": "No listener"
+    },
+    "Consulta indisponível": {
+        "es": "Consulta no disponible",
+        "en": "Status unavailable"
+    },
+    "Resumo inválido. Copie a linha LX1 completa.": {
+        "es": "Resumen no válido. Copie la línea LX1 completa.",
+        "en": "Invalid report. Copy the entire LX1 line."
+    },
     "LumeX · Acesso ao Painel": {"es": "LumeX · Acceso al panel", "en": "LumeX · Panel sign-in"},
     "LumeX · Painel Administrativo": {"es": "LumeX · Panel administrativo", "en": "LumeX · Admin panel"},
     "Painel LumeX": {"es": "Panel LumeX", "en": "LumeX panel"},

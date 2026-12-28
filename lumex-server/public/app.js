@@ -679,7 +679,84 @@
         <p>${t("O teste só inicia a recuperação após uma resposta anterior e sem novos dados recebidos. Não mede a velocidade.")}</p>
         </section>
         <button type="submit" class="btn primary">${t("Salvar alterações")}</button>
-      </fieldset><p role="status" aria-live="polite"></p></form></section>`;
+      </fieldset><p role="status" aria-live="polite"></p></form>
+      <details class="lx-report" id="lx-session">
+        <summary>${t("Diagnóstico da sessão • LumeX 8.0")}</summary>
+        <p>${t("No app, abra Diagnóstico da sessão e toque em Copiar LX8. O painel lê os números neste navegador.")}</p>
+        <label for="lx-metrics">${t("Cole a linha LX8")}</label>
+        <input type="text" id="lx-metrics" autocomplete="off" spellcheck="false" maxlength="192" placeholder="LX8 inicio=…">
+        <div role="status" aria-live="polite" id="lx-results"></div>
+        <p>${t("O tempo inclui períodos sem rede. A mediana e o P95 consideram até 64 retomadas. O tráfego SSH pode incluir DNS.")}</p>
+      </details>
+      <details class="lx-report" id="lx-vps">
+        <summary>${t("Conferir portas do VPS-MANAGER")}</summary>
+        <p>${t("Na VPS de teste, execute")} <code>menussh --resumo-lumex</code></p>
+        <label for="lx-summary">${t("Cole apenas a linha LX1. A leitura é local.")}</label>
+        <input type="text" id="lx-summary" autocomplete="off" spellcheck="false" maxlength="160"
+          placeholder="LX1 tcp22=…">
+        <div role="status" aria-live="polite" id="lx-ports"></div>
+        <p>${t("As portas são referências. A escuta não identifica o serviço nem confirma acesso externo ou autenticação.")}</p>
+      </details>
+      </section>`;
+    const metrics = $('#lx-metrics',editor);
+    metrics.addEventListener('input', () => {
+      const results=$('#lx-results',editor);
+      results.replaceChildren();
+      const line=metrics.value.trim();
+      if(!line)return;
+      const keys=['inicio','quedas','rede','voltas','ultima','p50','p95','ssh'];
+      const tokens=line.split(/\s+/);
+      const invalid=()=>{results.textContent=t("Resumo inválido. Copie a linha LX8 completa.");};
+      if(tokens.shift()!=='LX8' || tokens.length!==keys.length)return invalid();
+      const values=[];
+      for (const [idx,key] of keys.entries()){
+        const pair=tokens[idx].split('=');
+        if(pair.length!==2 || pair[0]!==key || !/^(?:-1|0|[1-9][0-9]{0,11})$/.test(pair[1]))return invalid();
+        values.push(Number(pair[1]));
+      }
+      const [initial,losses,network,completed,last,median,p95,ssh]=values;
+      if(network<0 || network>losses || completed<0 || completed>losses || losses-completed>1 ||
+          (initial<0 && (losses!==0 || ssh!==-1)) || median>p95 ||
+          [last,median,p95].some(ms=>completed===0?ms!==-1:ms<0) ||
+          (completed===1 && (median!==last || p95!==last)))return invalid();
+      const labels=[t("Conexão inicial"),t("Interrupções"),t("Por mudança de rede"),t("Retomadas concluídas"),
+                    t("Última retomada"),t("Mediana"),"P95",t("Primeiros dados SSH após ativação")];
+      const list=document.createElement('dl');
+      values.forEach((value,i)=>{
+        const dt=document.createElement('dt'), dd=document.createElement('dd');
+        dt.textContent=labels[i];
+        dd.textContent=value<0?'—':String(value)+((i===0||i>=4)?' ms':'');
+        list.append(dt,dd);
+      });
+      results.append(list);
+      const note=document.createElement('p');
+      note.textContent=losses>completed?t("Há uma interrupção sem retomada registrada."):
+          (completed<20?t("Poucas amostras para avaliar o P95."):t("P95 é o tempo em que pelo menos 95% das retomadas terminaram."));
+      results.append(note);
+    });
+    const report = $('#lx-summary',editor);
+    report.addEventListener('input', () => {
+      const output = $('#lx-ports',editor);
+      output.replaceChildren();
+      const line = report.value.trim();
+      if (!line) return;
+      const ports=['tcp22','tcp80','tcp81','tcp443','tcp2053','tcp7300','udp53'];
+      const labels=['SSH','VPN / HTTP','Web SSH','HTTPS','CheckUser','UDPGW','DNS / SlowDNS'];
+      const states={S:t('Escuta em interface de rede'), L:t('Somente local'), N:t('Sem escuta'), U:t('Consulta indisponível')};
+      const tokens=line.split(/\s+/);
+      if(tokens.shift()!=='LX1' || tokens.length!==ports.length ||
+          !ports.every((p,i)=>tokens[i].slice(0,-1)===p+'=' && Object.hasOwn(states,tokens[i].slice(-1)))){
+        output.textContent=t('Resumo inválido. Copie a linha LX1 completa.');
+        return;
+      }
+      ports.forEach((port,i)=>{
+        const row=document.createElement('p');
+        const title=document.createElement('strong');
+        title.textContent=labels[i]+' · '+port.slice(0,3).toUpperCase()+' '+port.slice(3);
+        row.append(title,document.createElement('br'),states[tokens[i].slice(-1)]);
+        output.append(row);
+      });
+    });
     const form = $('form', editor), fields = form.elements;
     for (const k of ['handover','wake','probe']) fields[k].checked = state[k];
     for (const k of ['interval','failures']) fields[k].value = state[k];

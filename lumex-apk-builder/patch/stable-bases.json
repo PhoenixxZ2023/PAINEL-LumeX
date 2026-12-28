@@ -1,4 +1,25 @@
 {
+  "8.0.0": {
+    "arm64Compact": {
+      "sha256": "2f97162c267f80d7d3b5d0870561b78382bf5223ea65b398261fb72e2be90cc5",
+      "label": "VPN 8.0.0 (Diagnóstico da sessão, ARM64 compacto)",
+      "bytes": 56762448
+    }
+  },
+  "7.2.5": {
+    "arm64Compact": {
+      "sha256": "b88b7acb3c2dbe9d43866d8129bd9ce53af8f6bbdb639841bd34df38ca1c5de9",
+      "label": "VPN 7.2.5 (Estabilidade, homologação ARM64 compacta)",
+      "bytes": 56758604
+    }
+  },
+  "7.2.4": {
+    "arm64Compact": {
+      "sha256": "57a9a1a57f64437d86812db4b16ef0fc32e22130ce8b5ad81316df261bb016f0",
+      "label": "VPN 7.2.4 (Homologação, ARM64 compacto)",
+      "bytes": 56752284
+    }
+  },
   "7.2.3": {
     "arm64Compact": {
       "sha256": "1dfd4e9b56822f996e58c919c48586d2557755b864341abd14bcc4c28e3160c6",
