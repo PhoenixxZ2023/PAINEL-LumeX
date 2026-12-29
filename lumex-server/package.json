@@ -5,7 +5,8 @@
   "description": "Servidor gRPC e Painel Web administrativo para LumeX",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.11.2",
