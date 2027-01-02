@@ -69,10 +69,11 @@ class CheckUserSettings {
     return { checkUserAppearance: defaultAppearance(), ...data, revision: snap.revision };
   }
 
-  mobileSettings() {
+  mobileSettings(candidate) {
     // Uma configuração indisponível ou inválida nunca ativa a consulta no app.
     try {
-      const { revision, checkUserLxprotoUrl, ...settings } = this.read();
+      const { revision, checkUserLxprotoUrl, ...settings } = candidate
+        ? { checkUserAppearance: defaultAppearance(), ...candidate } : this.read();
       if (settings.checkUserEnabled && checkUserLxprotoUrl) settings.checkUserLxprotoUrl = checkUserLxprotoUrl;
       return settings;
     } catch (_) {
@@ -82,7 +83,7 @@ class CheckUserSettings {
 
   enabled() { return this.mobileSettings().checkUserEnabled; }
 
-  update(data, revision) {
+  update(data, revision, beforeCommit) {
     if (!valid(data)) throw new DataError(400, 'Configuração do CheckUser inválida. Use uma URL HTTPS terminada em /v1/checkuser, sem credenciais ou parâmetros. Para contas vinculadas use HTTPS com /v2/account. Confira o aviso, os IDs e o estilo.');
     const snap = snapshot(this.file);
     requireRevision(revision, snap.revision);
@@ -93,6 +94,7 @@ class CheckUserSettings {
     // Um painel antigo pode salvar apenas a chave ou o tema; mantenha a URL nesse caso.
     const next = { ...previous, ...data };
     if (next.checkUserLxprotoUrl === null) delete next.checkUserLxprotoUrl;
+    beforeCommit?.(this.mobileSettings(next));
     return { checkUserAppearance: defaultAppearance(), ...next,
       revision: commit(this.file, snap, next, previousValid) };
   }

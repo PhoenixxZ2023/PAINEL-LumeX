@@ -18,11 +18,12 @@ class RecoverySettings {
       return settings;
     } catch { return { ...defaults }; }
   }
-  update(data, revision) {
+  update(data, revision, beforeCommit) {
     if (!valid(data)) throw new DataError(400, 'Opções de reconexão inválidas.');
     const s = snapshot(this.file);
     requireRevision(revision, s.revision);
     parse(s, defaults, valid);
+    beforeCommit?.(data);
     return { ...data, revision: commit(this.file, s, data, true) };
   }
 }

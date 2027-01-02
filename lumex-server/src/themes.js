@@ -43,7 +43,8 @@ function validateLinks(rows) {
 }
 
 class ThemeStore {
-  constructor({ dataDir, templateAppConfigsFile }) {
+  constructor({ dataDir, templateAppConfigsFile, beforePublish }) {
+    this.beforePublish = beforePublish;
     this.dataDir = dataDir;
     this.themesFile = path.join(dataDir, 'app_themes.json');
     this.activeFile = path.join(dataDir, 'app_configs.json');
@@ -155,6 +156,7 @@ class ThemeStore {
     requireRevision(revision, snap.revision);
     const active = store.themes.find(t => t.id === store.activeId);
     active.appConfigs = validateLinks(validateRows('app_configs', appConfigs));
+    this.beforePublish?.(active.appConfigs);
     active.updatedAt = new Date().toISOString();
     return this._saveStore(store, snap);
   }
@@ -213,6 +215,7 @@ class ThemeStore {
     }
     if (appConfigs !== undefined) {
       theme.appConfigs = validateLinks(validateRows('app_configs', appConfigs));
+      if (theme.id === store.activeId) this.beforePublish?.(theme.appConfigs);
     }
     theme.updatedAt = new Date().toISOString();
     const next = this._saveStore(store, snap);
@@ -224,6 +227,7 @@ class ThemeStore {
     requireRevision(revision, snap.revision);
     const theme = store.themes.find((t) => String(t.id) === String(id));
     if (!theme) throw new Error('Tema não encontrado.');
+    this.beforePublish?.(theme.appConfigs);
     store.activeId = theme.id;
     this._saveStore(store, snap);
     return this.list();

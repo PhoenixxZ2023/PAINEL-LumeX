@@ -9,7 +9,7 @@ const protoLoader = require('@grpc/proto-loader');
 const { PanelAuth, COOKIE_NAME, SESSION_TTL_MS } = require('./panel_auth');
 const { sha256Hex, loadPrivateKey, signPayload } = require('./crypto');
 const { describeReplyKey, verifyReplyKey } = require('./reply_keys');
-const { verifyGrpcReadiness } = require('./grpc_readiness');
+const { MOBILE_LIMIT, MOBILE_CAPABILITIES, verifyGrpcReadiness } = require('./grpc_readiness');
 const schema = require('./schema');
 const { ThemeStore } = require('./themes');
 const { CheckUserSettings } = require('./checkuser_settings');
@@ -73,6 +73,7 @@ function writeJsonArray(key, data, revision) {
   const snap = snapshot(file);
   requireRevision(revision, snap.revision);
   parse(snap, [], isRowList);
+  validatePublication({ [key]: data });
   if (key==='configs') releases.archive(snap,data);
   return commit(file, snap, data, true);
 }
@@ -86,6 +87,7 @@ function restoreJsonArray(key, revision) {
   if (backup.raw === null) throw new DataError(404, 'Nenhum arquivo de backup (.bak) disponível.');
   const data = parse(backup, [], isRowList);
   validateRows(key, data);
+  validatePublication({ [key]: data });
   if(key==='configs') releases.archive(current,data);
   if(key==='vps')commit(file,current,data,true);
   else writeAtomic(file, encode(data));
@@ -97,6 +99,7 @@ function jsonDataError(res, error, defaultStatus = 500) {
   const status = error instanceof DataError ? error.status : defaultStatus;
   const body = { error: status >= 500 ? 'Não foi possível acessar os dados do painel.' : error.message };
   if (error instanceof DataError && error.revision) body.revision = error.revision;
+  if (error.sync) body.sync = error.sync;
   return res.status(status).json(body);
 }
 
@@ -108,6 +111,7 @@ const recoverySettings = new RecoverySettings(DATA_DIR);
 const checkUserSettings = new CheckUserSettings(DATA_DIR);
 
 const themeStore = new ThemeStore({
+  beforePublish: app_configs => validatePublication({ app_configs }),
   dataDir: DATA_DIR,
   templateAppConfigsFile: path.join(ROOT_DIR, 'templates', 'data', 'app_configs.json'),
 });
@@ -157,10 +161,13 @@ function attachSignature(call, payloadStr) {
   call.sendMetadata(md);
 }
 
-function mobileProfiles(call) {
-  const capabilities = new Set(call.metadata.get('x-lumex-capabilities')
+function clientCapabilities(call) {
+  return new Set(call.metadata.get('x-lumex-capabilities')
     .filter(value => typeof value === 'string').flatMap(value => value.split(',').map(cap => cap.trim())));
-  const published=readJsonArray('configs').filter(c => {
+}
+
+function mobileProfiles(capabilities, changes = {}) {
+  const published = (changes.configs ?? readJsonArray('configs')).filter(c => {
     if ((c.status || 'ACTIVE') !== 'ACTIVE') return false;
     const mode = String(c.mode || c.type || '').trim().toUpperCase();
     if(mode==='MASTERDNS_SOCKS5'||(mode==='MASTERDNS'&&Number(c.md_cipher||5)!==5))return capabilities.has('lx-master-611');
@@ -179,9 +186,45 @@ function mobileProfiles(call) {
   for(const p of published){delete p.lx_pool;delete p.lx_priority;}
   if(capabilities.has('lx-vps-610')){
     const ids=new Set(published.map(p=>String(p.id)));
-    for(const v of require('./vps').mobile(readJsonArray('vps')))if(!ids.has(v.id))published.push(v);
+    for(const v of require('./vps').mobile(changes.vps ?? readJsonArray('vps')))if(!ids.has(v.id))published.push(v);
   }
   return published;
+}
+
+// Mesmo conteúdo para a simulação antes da gravação e para a resposta assinada.
+function mobileBundle(capabilities, revision, changes = {}) {
+  return JSON.stringify({
+    ...(revision ? { profilesRevision: revision } : {}),
+    profiles: mobileProfiles(capabilities, changes),
+    theme: changes.app_configs ?? themeStore.getActiveConfigs(),
+    categories: (changes.categories ?? readJsonArray('categories')).filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
+    endpoints: changes.cdns ?? readJsonArray('cdns'),
+    texts: changes.texts ?? readJsonArray('texts'),
+    vpnPerformance: changes.vpnPerformance ?? performanceSettings.mobile(),
+    vpnRecovery: changes.vpnRecovery ?? recoverySettings.mobile(),
+    ...(changes.checkUser ?? checkUserSettings.mobileSettings()),
+  });
+}
+
+const mobileCaps = new Set(MOBILE_CAPABILITIES.split(','));
+const serializeBundle = configProto.com.app.config.ConfigService.service.GetMobileBundle.responseSerialize;
+
+function publicationSize(changes = {}) {
+  // Toda revisão é um SHA-256 hexadecimal de 64 bytes, inclusive após a gravação.
+  const data = mobileBundle(mobileCaps, '0'.repeat(64), changes);
+  const bytes = serializeBundle({ data }).length;
+  return { bytes, limit: MOBILE_LIMIT, excess: Math.max(0, bytes - MOBILE_LIMIT) };
+}
+
+function validatePublication(changes) {
+  const sync = publicationSize(changes);
+  if (!sync.excess) return;
+  const error = new DataError(413,
+    `Sincronização de ${sync.bytes} bytes. Limite de ${sync.limit} bytes (4 MiB). ` +
+    `Reduza pelo menos ${sync.excess} ${sync.excess === 1 ? 'byte' : 'bytes'} em imagens, textos ou perfis. ` +
+    'A publicação anterior foi mantida.');
+  error.sync = sync;
+  throw error;
 }
 
 function normalizeConfigForApp(c) {
@@ -269,6 +312,28 @@ function guardService(handlers) {
   return out;
 }
 
+let checkingSync = false;
+async function checkSync(port) {
+  if (checkingSync) return;
+  checkingSync = true;
+  try {
+    // O teste gRPC não envia um ID. Confira também a variante com revisão.
+    const sync = publicationSize();
+    if (sync.excess) {
+      // Uma instalação antiga pode precisar do painel HTTP para reduzir os dados.
+      grpcServerState = { active: false, port, sync };
+      console.warn(`[gRPC] Sincronização de ${sync.bytes} bytes acima do limite de ${sync.limit}. Reduza a publicação no painel.`);
+      return;
+    }
+    await verifyGrpcReadiness({
+      port, tlsEnabled: USE_TLS, host: PUBLIC_HOST, certsDir: CERTS_DIR,
+      publicKey: createPublicKey(replyPrivateKey),
+    });
+    grpcServerState = { active: true, port };
+    console.log(`[gRPC] Escutando na porta ${port} (${USE_TLS ? 'TLS' : 'h2c'}); sincronização assinada verificada`);
+  } finally { checkingSync = false; }
+}
+
 async function startGrpc() {
   const server = new grpc.Server();
   const rawAddService = server.addService.bind(server);
@@ -279,17 +344,13 @@ async function startGrpc() {
       try {
         const registration = releases.register(call.metadata.get('x-lumex-install')[0]);
         if (registration==='blocked') return callback({code:grpc.status.PERMISSION_DENIED,message:'Sincronização suspensa para esta instalação.'});
-        const data = JSON.stringify({
-          ...(registration ? {profilesRevision:snapshot(FILES.configs).revision} : {}),
-          profiles: mobileProfiles(call),
-          theme: themeStore.getActiveConfigs(),
-          categories: readJsonArray('categories').filter(c => (c.status || 'ACTIVE') === 'ACTIVE'),
-          endpoints: readJsonArray('cdns'),
-          texts: readJsonArray('texts'),
-          vpnPerformance: performanceSettings.mobile(),
-          vpnRecovery: recoverySettings.mobile(),
-          ...checkUserSettings.mobileSettings()
-        });
+        const revision = registration ? snapshot(FILES.configs).revision : null;
+        const data = mobileBundle(clientCapabilities(call), revision);
+        // Até 3 bytes UTF-8 por unidade UTF-16 e até 6 bytes de tag e tamanho.
+        // Evite serializar duas vezes as respostas pequenas.
+        if (data.length * 3 + 6 > MOBILE_LIMIT && serializeBundle({ data }).length > MOBILE_LIMIT) {
+          return callback({ code: grpc.status.RESOURCE_EXHAUSTED, message: 'Sincronização acima de 4 MiB.' });
+        }
         attachSignature(call, data);
         callback(null, { data });
       } catch (err) {
@@ -298,7 +359,7 @@ async function startGrpc() {
     },
     GetConfig(call, callback) {
       try {
-        const list = mobileProfiles(call);
+        const list = mobileProfiles(clientCapabilities(call));
         const payload = JSON.stringify(list);
         attachSignature(call, payload);
         callback(null, { data: payload });
@@ -446,12 +507,7 @@ async function startGrpc() {
       server.bindAsync(`0.0.0.0:${GRPC_PORT}`, creds, (err, boundPort) =>
         err ? reject(err) : resolve(boundPort));
     });
-    await verifyGrpcReadiness({
-      port, tlsEnabled: USE_TLS, host: PUBLIC_HOST, certsDir: CERTS_DIR,
-      publicKey: createPublicKey(replyPrivateKey),
-    });
-    grpcServerState = { active: true, port };
-    console.log(`[gRPC] Escutando na porta ${port} (${USE_TLS ? 'TLS' : 'h2c'}); sincronização assinada verificada`);
+    await checkSync(port);
   } catch (err) {
     server.forceShutdown();
     throw err;
@@ -496,6 +552,9 @@ app.use('/api', (req,res,next) => {
   if (['PUT','POST','DELETE','PATCH'].includes(req.method)) {
     res.once('finish', () => {
       if (!req.route) return;
+      if (grpcServerState.sync?.excess && res.statusCode < 300 && !req.route.path.startsWith('/api/auth/')) {
+        checkSync(grpcServerState.port).catch(err => console.error('[gRPC] Falha na verificação:', err.message));
+      }
       const action = String(req.route.path)
         .replace(':resource',Object.hasOwn(FILES,req.params?.resource)?req.params.resource:'resource')
         .replace(':op',/^(draft|publish|restore|discard|allow|block|remove)$/.test(req.params?.op)?req.params.op:'operation');
@@ -507,7 +566,7 @@ app.use('/api', (req,res,next) => {
 });
 app.get('/api/manage/summary', (req,res) => {
   try {
-    res.set('Cache-Control','no-store').json({revision:readResource('configs').revision,...releases.summary()});
+    res.set('Cache-Control','no-store').json({revision:readResource('configs').revision,sync:publicationSize(),...releases.summary()});
   } catch(e){jsonDataError(res,e);}
 });
 app.post('/api/manage/:op', (req,res) => {
@@ -608,7 +667,7 @@ app.get('/api/vpn-performance', (_req, res) => {
   catch (e) { jsonDataError(res, e); }
 });
 app.put('/api/vpn-performance', (req, res) => {
-  try { res.json(performanceSettings.update(req.body, req.get('If-Match'))); }
+  try { res.json(performanceSettings.update(req.body, req.get('If-Match'), vpnPerformance => validatePublication({ vpnPerformance }))); }
   catch (e) { jsonDataError(res, e); }
 });
 
@@ -617,7 +676,7 @@ app.get('/api/vpn-recovery', (_req, res) => {
   catch (e) { jsonDataError(res, e); }
 });
 app.put('/api/vpn-recovery', (req, res) => {
-  try { res.json(recoverySettings.update(req.body, req.get('If-Match'))); }
+  try { res.json(recoverySettings.update(req.body, req.get('If-Match'), vpnRecovery => validatePublication({ vpnRecovery }))); }
   catch (e) { jsonDataError(res, e); }
 });
 
@@ -627,7 +686,7 @@ app.get('/api/checkuser', (_req, res) => {
 });
 
 app.put('/api/checkuser', (req, res) => {
-  try { res.json(checkUserSettings.update(req.body, req.get('If-Match'))); }
+  try { res.json(checkUserSettings.update(req.body, req.get('If-Match'), checkUser => validatePublication({ checkUser }))); }
   catch (e) { jsonDataError(res, e); }
 });
 

@@ -3179,7 +3179,12 @@
       const btn=(op,title,x)=>'<button type="button" data-op="'+op+'" data-id="'+esc(x?.id||'')+'">'+title+'</button>';
       const row=(label,actions='')=>'<div class="relRow"><span>'+label+'</span>'+actions+'</div>';
       const d=state.draft;
-      $('#relBody').innerHTML =
+      const sync=state.sync;
+      const bytes=n=>Number(n).toLocaleString('pt-BR')+' bytes';
+      const usage=sync ? '<h3>Sincronização do app · 4 MiB</h3><p>Publicação atual com revisão · '+
+        bytes(sync.bytes)+' de '+bytes(sync.limit)+' · '+
+        (sync.excess?'Excesso de '+bytes(sync.excess):'Disponíveis '+bytes(sync.limit-sync.bytes))+'</p>' : '';
+      $('#relBody').innerHTML = usage +
         '<h3>Conexões · '+esc(state.revision.slice(0,8))+'</h3><p>Salvar publica imediatamente. O rascunho é compartilhado e guarda apenas as conexões.</p>'+
         (current==='configs'?btn('draft',d?'Substituir rascunho':'Guardar rascunho',d):'<p>Abra Conexões para criar um rascunho.</p>')+
         (d?row(when(d)+' · '+d.count+' perfis'+(d.revision!==state.revision?' · versão antiga':''),(d.revision===state.revision?btn('publish','Publicar',d):'')+btn('discard','Excluir',d)):'')+

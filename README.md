@@ -20,6 +20,14 @@ SHA-256 da base sem assinatura
 2f97162c267f80d7d3b5d0870561b78382bf5223ea65b398261fb72e2be90cc5
 ```
 
+### Limite da sincronização com o Android
+
+Em **Publicações e dispositivos**, confira o tamanho da publicação atual e o espaço disponível. O limite de **4 MiB (4.194.304 bytes)** vale para a resposta Protobuf completa do LumeX 8.0, incluindo a revisão das conexões, perfis ativos, VPS, tema, categorias, endpoints, textos e preferências. A assinatura viaja nos metadados gRPC.
+
+Ao salvar, ativar um tema, importar, publicar um rascunho ou restaurar dados, o painel mede o resultado antes de gravar. Se exceder o limite, a API devolve HTTP 413 e informa quantos bytes precisam ser removidos. A publicação anterior continua disponível. Reduza imagens incorporadas no tema, textos ou perfis ativos e tente novamente. Rascunhos e temas inativos podem ser editados sem entrar na sincronização.
+
+Se uma instalação antiga já ultrapassar o limite, o teste de prontidão falha. A opção 13 pode restaurar a versão anterior nesse caso. Reduza os dados ativos no painel anterior antes de repetir a atualização. Ao iniciar diretamente a versão nova, o painel administrativo permanece acessível para correção e repete a verificação assinada após a gravação.
+
 ### Conferir a reconexão
 
 No app, abra **Diagnóstico da sessão** pelo menu nativo ou por **Proteção contra quedas**. Toque em **Copiar LX8**. No painel, abra **Reconexão → Diagnóstico da sessão** e cole a linha. A leitura ocorre no navegador e o painel não grava esses dados. A linha contém contagens e tempos em milissegundos, sem credenciais ou endereços.
