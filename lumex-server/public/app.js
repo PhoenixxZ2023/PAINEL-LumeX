@@ -719,7 +719,7 @@
           (initial<0 && (losses!==0 || ssh!==-1)) || median>p95 ||
           [last,median,p95].some(ms=>completed===0?ms!==-1:ms<0) ||
           (completed===1 && (median!==last || p95!==last)))return invalid();
-      const labels=[t("Conexão inicial"),t("Interrupções"),t("Por mudança de rede"),t("Retomadas concluídas"),
+      const labels=[t("Conexão inicial"),t("Interrupções"),t("Rede como primeiro sinal"),t("Retomadas concluídas"),
                     t("Última retomada"),t("Mediana"),"P95",t("Primeiros dados SSH após ativação")];
       const list=document.createElement('dl');
       values.forEach((value,i)=>{

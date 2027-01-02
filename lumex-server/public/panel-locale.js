@@ -37,9 +37,9 @@
         "es": "Interrupciones",
         "en": "Interruptions"
     },
-    "Por mudança de rede": {
-        "es": "Por cambio de red",
-        "en": "Caused by network changes"
+    "Rede como primeiro sinal": {
+        "es": "Red como primera señal",
+        "en": "Network reported first"
     },
     "Retomadas concluídas": {
         "es": "Recuperaciones completadas",
