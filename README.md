@@ -6,18 +6,19 @@ Repositório oficial: [`PhoenixxZ2023/PAINEL-LumeX`](https://github.com/Phoenixx
 
 ---
 
-## LumeX VPN 8.0.0 • ARM64 em homologação
+## LumeX VPN 8.0.1 • Base oficial ARM64 compacta
 
-O painel reconhece as bases 7.2.4, 7.2.5 e 8.0.0. O aplicativo e o código Android são distribuídos separadamente. Atualizar o painel preserva os APKs já instalados nos aparelhos.
+A versão **8.0.1** (código **801**) mantém o pacote `com.phoenixxz2023.lumex.vpn` e requer Android 10 ou posterior em ARM64. Ela ajusta a recuperação do BHTTP, a retomada após a volta da rede e o controle de tentativas repetidas. O resumo LX8 mantém os oito campos da 8.0.0.
 
-1. Faça backup das configurações e da chave de assinatura. No menu `lumex`, use a opção 13 para atualizar o painel. Se a base estiver fixada manualmente, reveja a opção 14 antes de trocar.
-2. Em **Build APK**, envie `LumeX-VPN-8.0.0-arm64-compact.apk`, escolha ARM64 e confira a versão selecionada. A seleção automática usa a versão válida mais alta disponível nessa edição. Para testar sem mudar as próximas compilações de produção, use uma instalação de homologação.
-3. Gere o APK assinado pelo painel. Para atualizar uma instalação existente, preserve o identificador do pacote e a chave de assinatura. Para a 8.0.0 o código de versão é **800**. Valide a nova versão no aparelho antes de anunciá-la.
+1. Faça backup das configurações e da chave de assinatura. No menu `lumex`, atualize o painel e o compilador pela opção **13**. Se a base estiver fixada, habilite a seleção automática na opção **14**.
+2. No painel por HTTPS, abra **Build APK** e envie a base sem assinatura `LumeX-VPN-8.0.1-arm64-compact.apk`. O painel confere o tamanho e o SHA-256. O APK e a source Android são distribuídos separadamente.
+3. Escolha **ARM64** e confirme a seleção da 8.0.1. O painel usa a versão válida mais alta disponível. Sem o novo arquivo, uma base anterior válida, como a 8.0.0, continua disponível.
+4. Gere o instalador assinado no painel. Para instalar sobre a versão anterior, use a mesma chave de assinatura. Teste a atualização, a sincronização e a reconexão em aparelho antes da distribuição.
 
-SHA-256 da base sem assinatura
+A base sem assinatura tem **56.764.960 bytes**. SHA-256 da base
 
 ```text
-2f97162c267f80d7d3b5d0870561b78382bf5223ea65b398261fb72e2be90cc5
+5e3a33a1f355bc1c64a237550099ee7e98d5dd4bdf901637e9db12e7240a40db
 ```
 
 ### Limite da sincronização com o Android
@@ -414,7 +415,7 @@ ajustes sem publicar. Use **Aplicar tema** para salvar a escolha e o estado do
 CheckUser. Mudanças no seletor não exigem gerar outro APK a partir da 5.0.54.
 
 Para atualizar uma instalação, execute **`lumex` → 13**, envie a base ARM64
-8.0.0 em **Build APK** e gere o instalável com a chave do seu painel. Use a
+8.0.1 em **Build APK** e gere o instalável com a chave do seu painel. Use a
 mesma chave da instalação anterior para instalar por cima.
 
 O pacote móvel assinado (`GetMobileBundle`) inclui a autorização e a

@@ -76,6 +76,10 @@ function fixture(root, base, name) {
 
 const variants = [
   {
+    title: 'base 8.0.1 oficial ARM64 compacta', env: 'LUMEX_TEST_APK_801_COMPACT', name: 'LumeX-VPN-8.0.1-arm64-compact.apk', arm64: true,
+    build: /Preparando LumeX VPN 8\.0\.1/, version: '8.0.1', versionCode: 801, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
+  },
+  {
     title: 'base 8.0.0 Homologação ARM64 compacta', env: 'LUMEX_TEST_APK_800_COMPACT', name: 'LumeX-VPN-8.0.0-arm64-compact.apk', arm64: true,
     build: /Preparando LumeX VPN 8\.0\.0/, version: '8.0.0', versionCode: 800, optimizedLauncher: true, dualEngines: true, hcrGame: true, forjado: true, checkUserHcr: true, checkUserAppearance: true, checkUserLxproto: true,
   },

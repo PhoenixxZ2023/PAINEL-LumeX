@@ -1,4 +1,11 @@
 {
+  "8.0.1": {
+    "arm64Compact": {
+      "sha256": "5e3a33a1f355bc1c64a237550099ee7e98d5dd4bdf901637e9db12e7240a40db",
+      "label": "VPN 8.0.1 (Reconexão, ARM64 compacto)",
+      "bytes": 56764960
+    }
+  },
   "8.0.0": {
     "arm64Compact": {
       "sha256": "2f97162c267f80d7d3b5d0870561b78382bf5223ea65b398261fb72e2be90cc5",
